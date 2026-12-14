@@ -91,7 +91,8 @@ fun PickNetworksView(
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Header()
+                // With no network yet, the centred spinner below is the sign that the server is being asked.
+                Header(isRefreshing = state.isRefreshing && state.emptyReason == null)
             }
             when (state.emptyReason) {
                 EmptyReason.LOADING -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -117,8 +118,25 @@ fun PickNetworksView(
                         },
                     )
                 }
-                null -> items(state.tiles, key = { it.bridgeUrl }) { tile ->
-                    Tile(tile = tile, onClick = { onTileClick(tile) })
+                null -> {
+                    if (state.couldNotRefresh) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            // Audit A01-12: the tiles below are the last ones known.
+                            Message(
+                                title = stringResource(R.string.screen_stonechat_picker_stale_title),
+                                body = stringResource(R.string.screen_stonechat_picker_stale_body),
+                                action = {
+                                    TextButton(
+                                        text = stringResource(R.string.screen_stonechat_action_try_again),
+                                        onClick = { state.eventSink(PickNetworksEvent.Retry) },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    items(state.tiles, key = { it.bridgeUrl }) { tile ->
+                        Tile(tile = tile, onClick = { onTileClick(tile) })
+                    }
                 }
             }
         }
@@ -127,8 +145,8 @@ fun PickNetworksView(
 }
 
 @Composable
-private fun Header() {
-    Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 56.dp, bottom = 40.dp)) {
+private fun Header(isRefreshing: Boolean) {
+    Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 56.dp)) {
         Text(
             text = stringResource(R.string.screen_stonechat_picker_title),
             style = ElementTheme.typography.fontHeadingLgBold.copy(fontWeight = FontWeight.Medium),
@@ -140,28 +158,48 @@ private fun Header() {
             style = ElementTheme.typography.fontBodyLgRegular,
             color = ElementTheme.colors.textSecondary,
         )
+        // Audit A01-12: the room under the intro (it was padding) is kept whether or not the server is being asked, so the
+        // tiles do not jump when the answer comes. The spinner says that the tiles may still change.
+        val checking = stringResource(R.string.screen_stonechat_picker_checking)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .semantics { contentDescription = checking },
+                    strokeWidth = 2.dp,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun Tile(tile: NetworkTile, onClick: () -> Unit) {
     val tappable = tile.status == TileStatus.AVAILABLE || tile.status == TileStatus.NEEDS_ATTENTION
-    val connectedDescription = if (tile.status == TileStatus.CONNECTED) {
-        stringResource(R.string.screen_stonechat_picker_connected, tile.name)
-    } else {
-        null
+    // Audit A01-22: a tile that cannot be tapped says why in words, and a screen reader hears it.
+    val statusDescription = when (tile.status) {
+        TileStatus.CONNECTED -> stringResource(R.string.screen_stonechat_picker_connected, tile.name)
+        TileStatus.UNAVAILABLE -> stringResource(R.string.screen_stonechat_picker_unavailable_description, tile.name)
+        TileStatus.AVAILABLE, TileStatus.NEEDS_ATTENTION -> null
     }
+    // The picture and the name are dimmed when the tile cannot be used; the line that says why is not, so that it can be read.
+    val dim = if (tile.status == TileStatus.UNAVAILABLE) 0.5f else 1f
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (tile.status == TileStatus.UNAVAILABLE) 0.5f else 1f)
             .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = tappable, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { connectedDescription?.let { contentDescription = it } }
+            .semantics(mergeDescendants = true) { statusDescription?.let { contentDescription = it } }
             .stonechatTestTag(PickNetworksTestTags.TILE),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box {
+        Box(modifier = Modifier.alpha(dim)) {
             Avatar(
                 avatarData = AvatarData(id = tile.networkId, name = tile.name, url = tile.iconMxcUrl, size = AvatarSize.RoomListItem),
                 avatarType = AvatarType.User,
@@ -192,12 +230,24 @@ private fun Tile(tile: NetworkTile, onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alpha(dim),
         )
         if (tile.status == TileStatus.NEEDS_ATTENTION) {
             Text(
-                text = stringResource(R.string.screen_stonechat_picker_sign_in_again),
+                // Audit A01-22: signed out, or a problem the bridge reports for the login: not the same.
+                text = stringResource(
+                    if (tile.hasLoginProblem) R.string.screen_stonechat_picker_login_problem else R.string.screen_stonechat_picker_sign_in_again
+                ),
                 style = ElementTheme.typography.fontBodySmRegular,
                 color = ElementTheme.colors.textWarningPrimary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (tile.status == TileStatus.UNAVAILABLE) {
+            Text(
+                text = stringResource(R.string.screen_stonechat_picker_unavailable),
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
                 textAlign = TextAlign.Center,
             )
         }

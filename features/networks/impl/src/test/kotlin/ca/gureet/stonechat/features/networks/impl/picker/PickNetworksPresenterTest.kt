@@ -80,6 +80,31 @@ class PickNetworksPresenterTest {
     }
 
     @Test
+    fun `A01-12 - known networks stay when the server cannot be asked, with a way to try again`() = runTest {
+        val backend = FakeNetworksBackend(listOf(connected, available))
+        backend.refreshResult = RefreshResult(discovery = DiscoveryOutcome.COULD_NOT_ASK)
+        PickNetworksScreenPresenter(backend).test {
+            val state = awaitState { it.couldNotRefresh }
+            assertThat(state.emptyReason).isNull()
+            assertThat(state.tiles).hasSize(2)
+            backend.refreshResult = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 2)
+            state.eventSink(PickNetworksEvent.Retry)
+            awaitState { backend.refreshCount == 2 && !it.isRefreshing && !it.couldNotRefresh }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-12 - nothing is said about a refresh that has not failed`() = runTest {
+        val backend = FakeNetworksBackend(listOf(connected))
+        PickNetworksScreenPresenter(backend).test {
+            val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
+            assertThat(state.couldNotRefresh).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a refresh that leaves work asks the session to carry on`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected))
         backend.refreshResult = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1, spacesPending = 1)
