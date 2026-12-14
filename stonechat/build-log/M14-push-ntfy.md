@@ -1,6 +1,6 @@
 # M14 Notifications through ntfy
 
-Status: done (audited; audit fixes applied)
+Status: done (audited twice; both rounds of audit fixes applied; the second round is in pull request 22)
 Date: 2026-12-10
 Branch and pull request: `m/14-push-ntfy`, pull request 20 into `stonechat`
 Upstream base: Element X v26.11.1 (unchanged); started on M13b's branch `m/13b-settings`, then rebased onto `stonechat` at `eea733f3` (M13b's squash merge)
@@ -69,6 +69,47 @@ The audit report is outside the repo. The owner approved fixing all of it in thi
 - **Nits.** N1: the receiver no longer logs the client secret in `onRegistrationFailed` and `onUnregistered`. N5: the intro says "Only room and message IDs pass through it". Not done: N2 and N3 (Element's resolver, unchanged), N6 (DataStore keys after sign-out), N7 (the test reads any diagnostic push); listed under open questions.
 - Tests added: `DefaultStonechatEarlierPusherRemoverTest` (4), guard tests for B1 and S2 (4), the receiver's refusal test checks the removal, `LoggedInPresenterTest` (no registration while choosing), calculator (2) and failure kinds (2). Previews added: setup 6 (choose between two apps) and 7 (through ntfy.sh), card 7 (through ntfy.sh) and 8 (earlier pusher not removed).
 
+## Neon audit fixes (second audit, pull request 22 into `stonechat`)
+
+A second, independent audit (Neon, 15 findings) read the merged pull request 20. Each finding was checked against `stonechat` first; none was already fixed. Branch `claude/project-thread-xjciyb`, commit `84215423a`. Nothing was compiled or run in the workspace; the CI result is recorded under "CI for the Neon fixes" below.
+
+**Fixed**
+
+- **M14-1. Logging race.** `DynamicHttpLoggingInterceptor` no longer changes the level of one shared interceptor per request. The shared interceptor stays at BODY (set once when the preference loads) and a second, headers-only interceptor handles binary and push-gateway calls. `DynamicHttpLoggingInterceptorTest` (including a test with 8 threads) is new, and CI now runs `:libraries:network:testDebugUnitTest`.
+- **M14-2. Device notification switch.** `PushProblem.NotificationsPaused` is new (appended at the end). `PushStatusSession` watches Android's per-device switch for Stonechat; while it is off the status is "Notifications are paused", Check again does nothing, and turning it back on checks again.
+- **M14-3. Own gateway.** The guard checks the switch first, treats a `Success` whose gateway is the public gateway as a refusal, compares host and port (lower case, trailing dot removed), removes a stored public-gateway pusher when the switch is turned on (if that fails, the status stops with `EarlierPusherNotRemoved`), and unsets the pusher of an earlier different endpoint when a new one arrives. The receiver stores the earlier gateway back when handling fails.
+- **M14-4. Reinstalled or removed distributor.** The status remembers that the distributor was removed. When the user comes back with it installed again, Stonechat registers again; when it is still removed, the old pusher is unset.
+- **M14-5. Notification permission.** A permission that can no longer be asked for opens the app's system settings (`needsSystemSettings()`).
+- **M14-6.1 and 6.3. Hostile endpoints.** The resolver creates its API inside the `try`, so a URL that `java.net.URL` accepts and OkHttp rejects becomes an `Error` result and no crash; the guard compares hosts with `java.net.URL` parsing (port, case, trailing dot).
+- **M14-7.1, 7.2, 7.4, 7.5. Status state machine.** `recordAndRead` reads first and sets the flags after, so there is no flash of "Not set up"; a verified registration that is still `NotVerified` shows "Registering"; a network error on a first registration is `Unknown` (on a re-registration it is ignored and the earlier failure stays); the battery row refreshes on return from the push app; the chooser reads again when the tapped app was just uninstalled.
+- **M14-8. Test scope and timeout.** The scope note shows only after an arrived test (Delivery card and setup screen); `PushTester` has one 10 s timeout around the whole test push.
+- **M14-9. Main thread.** `PushStatusSession.read()` runs on the IO dispatcher.
+- **M14-10. Accessibility.** The Delivery card's switch row is one `toggleable(role = Switch)` row; the step icons have content descriptions.
+- **M14-11. Client secret in push history.** The receiver passes `providerInfo = UnifiedPushConfig.NAME` (no instance) to the push handler.
+- **M14-12.2, 12.3.** Row 3 words the public gateway ("the public gateway"); the card's KDoc says 0 to 9.
+- **M14-13. "Not now" and dismissal.** "Not now" is reset when the status becomes Active; the inbox banner is dismissed per kind (a dismissed "set up" banner no longer hides a later "app is gone" banner).
+- **M14-14 (partly).** The stale `dialog-positive` tap in smoke flow 02 is gone; the chooser buttons have per-package test tags; new tests: `PushStatusSessionTest`, `PushTesterTest`, `PushSetupPermissionTest`; `StonechatOwnGatewayGuardTest`, the receiver and resolver tests and the calculator and failure kind tests extended. `DefaultStonechatOwnGatewayPolicy` and `DistributorBattery` still have no test.
+- **M14-15.2.** The setup screen falls back to the first installed distributor only when no distributor is stored, so a removed distributor no longer shows another app as installed and ticked.
+- New previews, appended at the end of the providers: `PushSetupView` 8 (public gateway in row 3) and `PushDeliveryCardView` 9 (notifications paused).
+
+**Not done (with the reason)**
+
+- **M14-6.2 (resolver redirects, size and scheme).** The same as the earlier N2 and N3: it needs a dedicated, bounded client for the one GET. Element's resolver is unchanged; open question below.
+- **M14-6.4 (a second app claiming to be a distributor).** A product decision (a trusted list of distributors, or ntfy only).
+- **M14-7.3 (registration paths that bypass the recorder).** Element's own presenters (Notifications > Advanced, and the rotation after the user deletes Stonechat's subscription in ntfy) register without telling `PushStatusRecorder`; covering them means more Element edits. The status corrects itself on the next Check again or start.
+- **M14-3 (partly).** Concurrent `onNewEndpoint` calls are not serialized.
+- **M14-4 (partly).** A reinstall while Stonechat stays in the background is not detected (it needs an install-time signal).
+- **M14-5 (partly).** The first tap after a silently blocked request may still do nothing; the second tap opens settings.
+- **M14-12.1.** Preview height clipping: the images in `img/M14/` were not refreshed, because only branches named `m/NN-slug` publish preview images. The new states render in CI as an artifact.
+- **M14-14.2.** Smoke flow 16 is not extended (it needs a push app on the emulator).
+- **M14-15.1, 15.3, 15.4.** Notes only (15.4: Element's call notification while locked, with M13-7).
+
+**Verification.** See "CI for the Neon fixes".
+
+## CI for the Neon fixes
+
+To be filled in from the checks of pull request 22.
+
 ## Decisions
 
 - **Foreground re-registration.** When the app comes to the foreground and the last registration found no distributor but one is installed now, the status runs `ensurePusherIsRegistered` by itself. The brief's decision 5 only asked for a check; without this, a user who installs ntfy and comes back would still see "Not set up" until they find "Check again".
@@ -86,6 +127,7 @@ The audit report is outside the repo. The owner approved fixing all of it in thi
 - Owner question (brief decision 10): no Play build and no embedded Firebase distributor, so people with Google services and no distributor app get no notifications.
 - Owner question (brief decision 2): a first-run step instead of the banner would touch `DefaultFtueService.getNextStep` (a new step before or after `NotificationPermission`) and its flow node; not built.
 - `LoggedInPresenter` logs the registration exception with `Timber.e(it, ...)`; it is not the endpoint. (The receiver's client secret logs were removed after the audit.)
+- Neon audit (second round), not fixed: the resolver's redirects, size and scheme (6.2); a second app claiming to be a distributor (6.4); registration paths in Element's own presenters that bypass the recorder (7.3); serialized `onNewEndpoint` calls; reinstalling the push app while Stonechat is in the background.
 - Audit nits left: Element's resolver logs a malformed endpoint at debug level and reads the whole response of an unbounded GET (N2, N3); the `stonechat_push` keys stay after sign-out (N6); the test result is satisfied by any diagnostic push (N7).
 
 ## For the next hand test (H4, when there is a phone)
