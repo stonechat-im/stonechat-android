@@ -46,7 +46,7 @@ M4: the rig's well-known file lists the bridge as `http://localhost:29320`. `run
 Builders cannot download artifacts. Everything needed is in the log of the step **Boot the emulator and run the flows**:
 
 - `=== [smoker] flow NAME FAILED` marks the flow that stopped.
-- `02_firstrun` gets one second attempt after the app is restarted, because Element can freeze at start on the emulator (M04). Its screen block is `--- screen after smoker-02_firstrun-retry`. A01-2: `01_signin` has no second attempt: signing the same user in again meets "Confirm your digital identity" first, so a repeat could not see the first-run picker.
+- `02_firstrun` gets one second attempt after the app is restarted, because Element can freeze at start on the emulator (M04). Its screen block is `--- screen after smoker-02_firstrun-retry`. A01-2: `01_signin` gets a second attempt that does not sign in again (a second sign-in of the same user meets "Confirm your digital identity" first, and not the picker): the runner restarts the app and runs `01b_first_run_picker`, which holds the picker steps that close `01_signin`; its screen block is `--- screen after smoker-01_signin-retry`.
 - The block `--- screen after smoker-NAME` right after it lists every element on screen: `text=`, `desc=` (content description), `id=` (test tag) and `clickable`. Fix the flow's texts from that.
 - At the end, the app and SDK log (tags `org.matrix.rust.sdk`, `AndroidRuntime`, lines with `ca.gureet.stonechat`) with token and password lines removed, and a `=== result:` line.
 - The step **Rig logs** (on failure) holds the homeserver and bridge logs.
