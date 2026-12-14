@@ -12,7 +12,7 @@ Audit A01 (Neon's audit of pull requests #12 to #16, M8a to M11, made at `4d4f00
 | Finding | What was done |
 |---|---|
 | A01-1 (high) | Fixed. The inbox no longer logs a room ID: the failed-action log has the action and the exception's class, `roomNotFound` has no ID in its message, the "already loading a room" warning has none. `SelectNewOwnersWhenLeavingRoom` goes back instead of throwing when the room is gone. Element's `HomeFlowNode`, which is not used, keeps its own `error(...)`. |
-| A01-2 (high) | Fixed in the flows, not run. `02_firstrun` requires "Choose your networks" on the first attempt (the runner passes `SMOKE_FIRSTRUN_RETRY=0`; only the retry after an ANR, `=1`, accepts the inbox alone) and requires one of the two buttons, with no optional taps. |
+| A01-2 (high) | Fixed in the flows. The picker check cannot be in `02_firstrun`: the runner restarts the app between `01_signin` and `02_firstrun` (M13b stores a setting and reads the secure flag), and the prompt is marked shown by then, so the first run of this change showed that `02_firstrun` has not seen the picker since M13b. The check is now at the end of `01_signin` (the picker, its "Dummy" tile, its screenshot, and one of its two buttons tapped, none optional), and `01_signin` gets the second attempt `02_firstrun` has. |
 | A01-3 | Fixed. A list that is a whole number of pages asks for the next page once for that size, not on every update (`shouldLoadMore`). |
 | A01-4 | Fixed. The Requests list, the favourites grid and the search results rebuild their rows on a notification settings change (500 ms debounce, as the main list) and when the date or time zone changes. |
 | A01-5 | Fixed. The favourites' rooms are asked for in the same `RoomOrigins.resolve` call as the visible rooms (each call replaces the queue of the one before, so a separate call would have been dropped). |
@@ -35,7 +35,7 @@ Audit A01 (Neon's audit of pull requests #12 to #16, M8a to M11, made at `4d4f00
 | A01-22 | Fixed. The welcome screen and the empty inbox scroll; the version line is a 48 dp target; the pill button grows with its text; picker tiles that cannot be used say "Not available", and a login problem is told from signed out. |
 | A01-23 | Partly. The network name is made safe where the label is made (new lines, direction overrides and control characters removed, 64 characters). Not changed: `Whoami.networkName` at its source (`ProvisioningMappers.kt`, which pull request #21 edits), and the top bar at large font sizes (needs a phone). The comment in `MessagesViewTopBar` now says what the code does. |
 | A01-24 | Partly. No animation without a blur to animate; the pinned messages list gets the stronger tint (`blurBehind`). The thread view keeps the blur, tint and "Sent on" line: see Decisions. |
-| A01-25 | Partly. `01_signin` checks the name and tagline; `08_requests` the list; `09_search` a query with no match; `10_row_actions` the muted row is the chat's own; `setup_smoke.py` fails when a fragment or an invitee chat is missing; CI runs and reports the messages, composer and login tests. Not changed: see Decisions. |
+| A01-25 | Partly. `01_signin` checks the name and tagline; `08_requests` the list; `09_search` a query with no match; `setup_smoke.py` fails when a fragment or an invitee chat is missing; CI runs and reports the messages, composer and login tests. Not done: the Muted check of `10_row_actions` cannot be scoped to the chat (the description is a node of its own, apart from the name; a scoped text failed in CI), so the sheet's "Unmute" for that chat is what ties it. See Decisions for the rest. |
 | A01-26 | Fixed in the notes: M09, M10 and M11 logs and the ledger. |
 
 ## How it was verified
@@ -53,7 +53,7 @@ New code, all in Stonechat's own modules, under `ca.gureet.stonechat`:
 - `libraries/stonechatui`: `StonechatWelcomeView` (scrolls, 48 dp version line), `StonechatPillButton` (minimum height).
 - `features/messages/impl`: `ActionLook.kt` (theme-aware scrim, `blurBehind`), `ChatNetworkLabel.kt` (`cleanNetworkName`), the previews.
 - New tests: `InboxPresenterTest`, `InboxRoomActionsTest`, `InboxSmallListsTest`, `InboxSearchPresenterTest`, `FirstRunStoreTest`, `PickNetworksPresenterTest`, `PickerTilesTest`, `ActionLookTest`, `ChatNetworkLabelTest`, and `StonechatWelcomeScaffoldTest` (new file in `features/login/impl`).
-- Smoke: flows `01`, `02`, `08`, `09`, `10`, `setup_smoke.py`, `run_on_emulator.sh`, the README.
+- Smoke: flows `01`, `08`, `09`, `10`, `setup_smoke.py`, `run_on_emulator.sh` (a second attempt for `01_signin`), the README.
 - CI: a step for the login, composer and messages tests the audit named; the summary and upload lists gain `features/login`, `libraries/textcomposer` and `features/messages`.
 
 Element files edited (each marked `STONECHAT:` in the code, listed in the ledger in `UPSTREAM.md`):
@@ -70,8 +70,9 @@ Element files edited (each marked `STONECHAT:` in the code, listed in the ledger
 - A01-6: the empty inbox is also shown for a list that stays without a chat for a second, because the server's room count includes the bridge's hidden rooms. A second is a guess: long enough for a first page and a filter, short enough that a new user is not left with a blank screen. Pending requests keep the list, as the audit asked.
 - A01-24, thread view: a thread opens in the same `MessagesView`, in a chat on the same network, so it keeps the blur, the tint and the "Sent on" line. The M11 brief listed the thread view's actions as out of scope, meaning not restyled; hiding the network there would make the same sheet differ between the chat and its thread. Say so if the brief meant the opposite: it is two conditions.
 - A01-23: the name is cleaned in Stonechat's own function, because `cleanBridgeText` is internal to `features/networks`. Where `Whoami.networkName` is read, it is a separate change in a file pull request #21 edits.
-- A01-25, not done: `03_home` still finds the favourite chat by name only (the grid and the list cannot be told apart without a selector Maestro is known to support); `05_invitee_auto_join` still treats a caught Requests row as optional, since the app accepts the invite by itself and the row can be gone before the flow looks; Element's own screenshot baselines are not run, because Stonechat's CI only renders previews.
+- A01-25, not done: `10_row_actions` keeps `.*Muted.*` (the first run of the scoped text, `.*name.*Muted.*`, failed: the description is its own node); `03_home` still finds the favourite chat by name only (the grid and the list cannot be told apart without a selector Maestro is known to support); `05_invitee_auto_join` still treats a caught Requests row as optional, since the app accepts the invite by itself and the row can be gone before the flow looks; Element's own screenshot baselines are not run, because Stonechat's CI only renders previews.
 - A01-17 not changed, see below.
+- A01-2: `02_firstrun` is back to what it was, and still taps the picker's button when it finds the picker (it never does after the runner's restart, which makes that block dead code; it is left so that the flow and the open pull request that edits it do not conflict). `01_signin` holds the check, so every user who signs in (the rig user and the invited-only user) is checked.
 - A01-10: the swipe state is made non-saveable by clearing `LocalSaveableStateRegistry` around `rememberSwipeToDismissBoxState`, because the state's saver is internal to Material.
 - Previews of this change are not published: the `publish-previews` job runs only for branches named `m/NN-slug`, and this branch is not.
 
@@ -99,6 +100,6 @@ On a phone, in this order:
 1. Audit A01 is answered by this change; the table in Result says what each finding got. Nothing in it was run on a phone.
 2. `InboxDataSource.updateFavouriteRooms` and `visibleRoomIds` share one `RoomOrigins.resolve` call: anything new that wants origins resolved must go through them, because each `resolve` call replaces the queue.
 3. `EMPTY_INBOX_CONFIRM_MS` (1 s) decides when an account with nothing visible is empty.
-4. `02_firstrun` now fails when the first-run picker does not open on the first attempt. If the app is changed to show it later or not at all, change the flow with it.
+4. `01_signin` now fails when the first-run picker does not open after a sign-in, and the runner repeats it once. `02_firstrun` runs after a restart of the app, so it cannot see the picker: its picker block is dead code. If the picker is changed to show later or not at all, change `01_signin` with it.
 5. `actionScrimColor(blurBehind)` is the one place for the sheet's tint; callers that do not blur their list leave `blurBehind` false.
 6. Open questions 1 to 3 above are the owner's or the Director's.

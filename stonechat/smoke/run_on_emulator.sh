@@ -65,20 +65,20 @@ run_flows() { # run_flows label flows...  (extra env, such as another username, 
   for f in "$@"; do
     echo
     echo "=== [$label] flow $f"
-    # Audit A01-2: 02_firstrun requires the first-run picker on this first attempt, not on the retry below.
-    "$MAESTRO" test "${RUN_ENV[@]}" -e "SMOKE_FIRSTRUN_RETRY=0" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
+    "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
     rc=$?
     dump_screen "$label-$f"
-    if [ $rc -ne 0 ] && [ "$f" = 02_firstrun ]; then
+    if [ $rc -ne 0 ] && { [ "$f" = 02_firstrun ] || [ "$f" = 01_signin ]; }; then
       # M4 runs 4, 6 and 10: the app can stay stuck at start in Element's DefaultNotificationChannels (runBlocking on
       # the main thread), and tapping "Wait" does not free it. The session is saved by then, so restart the app once
-      # and try the first-run screens again. A second failure is real.
+      # and try the first-run screens again. A second failure is real. Audit A01-2: 01_signin now waits for the first-run
+      # picker, so it gets the same second attempt (it clears the app's state and signs in again).
       echo "=== [$label] flow $f FAILED (exit $rc); restarting the app and trying it once more"
       adb shell am force-stop "$APP"
       sleep 5
       adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
       sleep 20
-      "$MAESTRO" test "${RUN_ENV[@]}" -e "SMOKE_FIRSTRUN_RETRY=1" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$f.yaml"
+      "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$f.yaml"
       rc=$?
       dump_screen "$label-$f-retry"
     fi
