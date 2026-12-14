@@ -1,6 +1,6 @@
 # M15 Cookie login
 
-Status: partial: Neon, Fable and second-round Neon audit fixes done, not merged; waiting for the owner's hand test (CI result of the latest fixes: see "Neon audit fixes, second round")
+Status: partial: Neon, Fable and second-round Neon audit fixes done, CI green at `d2154e3c`, not merged; waiting for the owner's hand test
 Date: 2026-12-10
 Branch and pull request: `m/15-cookie-login` (one branch and one pull request for M15a and M15b, see Decisions)
 Upstream base: Element X v26.11.1 (unchanged); branched from `stonechat` at `09f0bd58` (M14's squash merge)
@@ -185,7 +185,7 @@ Not done, and why: (2) releasing the controller when `view()` catches an excepti
 Verified for these fixes:
 
 - Locally, not Gradle and not Android: the pure classes of the web package and their tests were compiled with Kotlin 2.0.21 (the compiler inside Gradle 8.14.3's `lib`, against OkHttp 4.12.0, kotlinx serialization 1.6.2, Truth and JUnit 4.13.2, Timber stubbed) and run with JUnit: 113 tests, 112 passed. The one failure, `UrlPolicyTest` "an international host is shown in its punycode form", is the desktop OkHttp 4.12's IDN handling (the project uses OkHttp 5.5.1) and is in code this round did not touch.
-- CI: see below.
+- CI at `d2154e3c`: every job green. Fdroid debug APK built and the unit tests of the build job passed (including the networks tests). Rig jobs (homeserver default and low config) green, and the "networks code against the rig" job green. Previews rendered and published; the 32 images in `img/M15/` were compared byte for byte with the new render and none changed, so none were copied. Emulator smoke: 23 flows passed (`smoker` 01 to 04, 06 to 10, 16, 12, 11, 19, 17, 18, 13, 13b, 14, 14b, 15; `invitee` 01, 02, 05), including the real web sign-ins through cookies (17) and local storage (18) and the blocked link (19). Not on a phone, not against a real network.
 
 ## For the next hand test
 
