@@ -491,6 +491,7 @@ fun MessagesView(
             state.timelineState.eventSink(TimelineEvent.ComputeVerifiedUserSendFailure(event))
         },
         networkName = state.chatNetwork?.networkName, // STONECHAT (M11)
+        blurBehind = true, // STONECHAT (A01-24): the timeline is blurred behind the sheet, see actionBackdrop
     )
 
     customReactionBottomSheet()
