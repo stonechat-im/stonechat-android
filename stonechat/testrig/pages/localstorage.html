@@ -24,7 +24,7 @@ from the query string (?u=...&p=...), else the defaults below. Served by the rig
 <script>
   var query = new URLSearchParams(location.search);
   var user = query.get("u") || "rig-web-storage";
-  var pass = query.get("p") || "rig-not-a-real-password";
+  var pass = query.get("p") || "rig-storage-not-a-real-password";
   function store() {
     localStorage.setItem("username", user);
     localStorage.setItem("password", pass);

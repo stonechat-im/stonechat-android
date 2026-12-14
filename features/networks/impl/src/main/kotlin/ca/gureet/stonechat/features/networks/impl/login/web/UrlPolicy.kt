@@ -87,6 +87,16 @@ internal object UrlPolicy {
         return Decision.Allowed(host)
     }
 
+    /**
+     * M15 audit (Neon 5): whether a subresource or frame request to [url] is refused. Only the reasons that make an address
+     * dangerous to reach from a page ([BlockReason.IP_ADDRESS], [BlockReason.NOT_SECURE], [BlockReason.LOCAL_NAME]): other
+     * schemes (`data:`, `blob:`) are not network requests, and a long address is the page's own business.
+     */
+    fun blocksSubresource(url: String, isDebug: Boolean): Boolean {
+        val decision = check(url, isDebug) as? Decision.Blocked ?: return false
+        return decision.reason == BlockReason.IP_ADDRESS || decision.reason == BlockReason.NOT_SECURE || decision.reason == BlockReason.LOCAL_NAME
+    }
+
     /** The host to show for [url], or null when it has none that [check] would allow in a debug build. */
     fun displayHost(url: String?): String? {
         if (url == null || url.length > MAX_URL_LENGTH) return null

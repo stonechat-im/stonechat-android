@@ -92,6 +92,29 @@ class WebLoginRulesTest {
     }
 
     @Test
+    fun `the main-frame request that returns to the login site from another site reads its headers (Neon 8)`() {
+        val step = aCookieStep(aField("t", aSource(CookieSourceType.REQUEST_HEADER, "Authorization")))
+        val rules = rulesFor(step)
+        rules.onMainFrameAt("https://accounts.example.net/signin")
+        // The page shown is still the provider's: a subresource of it is not read, but the return request itself is.
+        assertThat(rules.readsHeadersOf("https://login.example.org/callback")).isFalse()
+        assertThat(rules.readsHeadersOf("https://login.example.org/callback", isForMainFrame = true)).isTrue()
+        // A main-frame request to another site is still not the login site's.
+        assertThat(rules.readsHeadersOf("https://accounts.example.net/next", isForMainFrame = true)).isFalse()
+    }
+
+    @Test
+    fun `subresources to an IP address, a local name or cleartext are refused, others are not (Neon 5)`() {
+        val rules = rulesFor(aCookieStep(aField("a", aSource(CookieSourceType.COOKIE, "a"))))
+        for (url in listOf("http://127.0.0.1:8080/x", "https://127.0.0.1/x", "http://localhost/x", "https://router.local/x", "http://cdn.example.net/lib.js", "https://[::1]/")) {
+            assertThat(rules.blocksSubresource(url)).isTrue()
+        }
+        for (url in listOf("https://cdn.example.net/lib.js", "https://login.example.org/api", "data:text/plain,x", "blob:https://login.example.org/1")) {
+            assertThat(rules.blocksSubresource(url)).isFalse()
+        }
+    }
+
+    @Test
     fun `headers and redirect addresses are taken only while the main frame is on the login site (S6)`() {
         val step = aCookieStep(
             aField("t", aSource(CookieSourceType.REQUEST_HEADER, "Authorization")),
@@ -182,6 +205,17 @@ class WebNavigationTest {
         assertThat(navigation.blockedNotice).isTrue()
         // The next page clears it.
         navigation.onPageStarted("https://login.example.org/2fa")
+        assertThat(navigation.blockedNotice).isFalse()
+    }
+
+    @Test
+    fun `a blocked page with no page to go back to does not make the next page the one gone back to (Neon 8)`() {
+        val navigation = WebNavigation(isDebug = false)
+        // The first load is a redirect to a blocked address: nothing to go back to.
+        assertThat(navigation.onPageStarted("https://router.local/", canGoBack = false)).isEqualTo(WebNavigation.PageStart.StopAndGoBack)
+        assertThat(navigation.blockedNotice).isTrue()
+        // The next allowed page is a new page, not the one the view went back to: it clears the notice.
+        navigation.onPageStarted("https://login.example.org/")
         assertThat(navigation.blockedNotice).isFalse()
     }
 

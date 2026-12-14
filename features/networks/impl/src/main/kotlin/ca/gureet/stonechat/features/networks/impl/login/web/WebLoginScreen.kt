@@ -76,24 +76,39 @@ private fun WebLoginStepScreen(
     val latestSubmitting by rememberUpdatedState(submitting)
     val latestOnFinish by rememberUpdatedState(onFinish)
 
-    // Decision 8: submit by itself once the values are ready and have been still for a moment, after one more read. A
-    // change in between restarts the wait (the effect is keyed on the version).
-    LaunchedEffect(version, collected.readyForAutoSubmit, submitting) {
-        if (controller == null || submitting || !collected.readyForAutoSubmit) return@LaunchedEffect
-        delay(AUTO_SUBMIT_SETTLE_MS)
-        controller.collectNow()
-        delay(AUTO_SUBMIT_LAST_READ_MS)
-        val state = collector.state
-        if (collector.version == version && state.readyForAutoSubmit && !latestSubmitting) latestOnFinish(state.values)
-    }
+    // M15 audit (Neon 9): the "Stop signing in?" dialog says nothing is sent, so nothing is sent while it is open.
+    var stopDialogOpen by remember { mutableStateOf(false) }
+    val latestStopDialogOpen by rememberUpdatedState(stopDialogOpen)
 
     // Decision 11: hidden mode gives up after a minute without values.
     var hiddenTimedOut by remember { mutableStateOf(false) }
+    // M15 audit (Neon 11): a hidden page that could not load has given up at once, not after the minute.
+    val hiddenGaveUp = hiddenTimedOut || (page.hidden && controller?.loadFailed == true)
+    val latestHiddenGaveUp by rememberUpdatedState(hiddenGaveUp)
     if (page.hidden && controller != null) {
         LaunchedEffect(Unit) {
             delay(HIDDEN_TIMEOUT_MS)
             if (!latestSubmitting) hiddenTimedOut = true
         }
+    }
+
+    // Decision 8: submit by itself once the values are ready and have been still for a moment, after one more read. A
+    // change in between restarts the wait (the effect is keyed on the version). M15 audit (Neon 9, 11): not while the stop
+    // dialog is open, and not once hidden mode has timed out (the person was told it failed).
+    LaunchedEffect(version, collected.readyForAutoSubmit, submitting, stopDialogOpen, hiddenGaveUp) {
+        if (controller == null || submitting || stopDialogOpen || hiddenGaveUp || !collected.readyForAutoSubmit) return@LaunchedEffect
+        delay(AUTO_SUBMIT_SETTLE_MS)
+        controller.collectNow()
+        delay(AUTO_SUBMIT_LAST_READ_MS)
+        val state = collector.state
+        if (collector.version == version && state.readyForAutoSubmit && !latestSubmitting && !latestStopDialogOpen && !latestHiddenGaveUp) {
+            latestOnFinish(state.values)
+        }
+    }
+
+    // M15 audit (Neon 11): a hidden page that has given up is released, so it neither reads on nor loads more.
+    LaunchedEffect(hiddenTimedOut) {
+        if (hiddenTimedOut) controller?.release()
     }
 
     WebLoginContent(
@@ -106,8 +121,9 @@ private fun WebLoginStepScreen(
             blockedNotice = controller?.blockedNotice == true,
             loadFailed = controller?.loadFailed == true,
             hidden = page.hidden,
-            hiddenTimedOut = hiddenTimedOut,
+            hiddenTimedOut = hiddenGaveUp,
         ),
+        onStopDialogChange = { stopDialogOpen = it },
         onDone = {
             val state = collector.state
             if (state.canFinishByHand && !submitting) onFinish(state.values)

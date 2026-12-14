@@ -90,7 +90,7 @@ class NetworkLoginPresenterTest {
             val web = awaitStep { it is LoginScreenStep.WebLogin }
             val page = (web.step as LoginScreenStep.WebLogin).page
             assertThat(page.host).isEqualTo("login.example.org")
-            assertThat(page.key).isEqualTo("process-1/cookies/txn")
+            assertThat(page.key).isEqualTo("process-1/cookies/txn/1")
             assertThat((web.step as LoginScreenStep.WebLogin).submitting).isFalse()
             assertThat(web.step.mayShowSecret()).isTrue()
             // The fake feed the web view gives in the app.

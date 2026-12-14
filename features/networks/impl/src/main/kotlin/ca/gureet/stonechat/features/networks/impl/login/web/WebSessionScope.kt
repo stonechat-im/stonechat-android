@@ -7,6 +7,10 @@
 
 package ca.gureet.stonechat.features.networks.impl.login.web
 
+import timber.log.Timber
+
+private const val TAG = "StonechatWebLogin"
+
 /**
  * M15: the web view data a sign-in can leave behind, and how to remove it (brief, decision 5 and Part 6). The Android
  * version is [AndroidWebSessionStore]; tests use a fake. Main thread only.
@@ -35,23 +39,30 @@ internal interface WebSessionStore {
 }
 
 /**
- * M15 audit S4: the wipes of closing sign-ins that have not finished, shared by every [WebSessionScope] of the process.
+ * M15 audit S4 and Neon 6: the wipes of the shared web view data that have not finished, shared by every [WebSessionScope]
+ * of the process. Opening wipes and closing wipes both count.
  *
  * When one web step is followed directly by another, Compose makes the new step's web view (which calls [WebSessionScope.open])
  * before it disposes the old one (which calls [WebSessionScope.close]). Both wipe the same profile, and a wipe is a chain
  * (browsing data, then cookies), so the old step's last link could run after the new step had set its initial cookies and
- * started to load. So a new step's page waits until no closing wipe is in flight ([whenIdle]). Main thread only.
+ * started to load. So:
+ * - a step's profile calls and its own wipe wait until no wipe is in flight ([whenIdle], Neon 6): they are one after the
+ *   other, never side by side;
+ * - a step's page waits until no wipe is in flight once its own wipe has finished (S4), which covers a closing wipe that is
+ *   asked for after the new step opened.
+ *
+ * Main thread only.
  */
 internal class ClosingWipes {
     private var inFlight = 0
     private val waiting = mutableListOf<() -> Unit>()
 
-    /** A closing wipe has been asked for. */
+    /** A wipe (opening or closing) has been asked for. */
     fun started() {
         inFlight++
     }
 
-    /** A closing wipe has answered (done or failed). Runs the waiting actions once the last one has. */
+    /** A wipe has answered (done or failed). Runs the waiting actions once the last one has. */
     fun finished() {
         if (inFlight > 0) inFlight--
         if (inFlight > 0) return
@@ -60,7 +71,7 @@ internal class ClosingWipes {
         ready.forEach { it() }
     }
 
-    /** Runs [action] now when no closing wipe is in flight, otherwise when the last one has answered. */
+    /** Runs [action] now when no wipe is in flight, otherwise when the last one has answered. */
     fun whenIdle(action: () -> Unit) {
         if (inFlight == 0) action() else waiting += action
     }
@@ -99,6 +110,9 @@ internal class WebSessionScope(
 
     private var phase = Phase.NEW
 
+    /** True once this scope has touched the web view data (made the profile, or asked for its wipe). */
+    private var begun = false
+
     /** The profile in use, while there is one. */
     var profileName: String? = null
         private set
@@ -107,12 +121,35 @@ internal class WebSessionScope(
 
     /**
      * Gets the data ready. [onReady] gets the profile's name (null: the default profile) once the wipe has finished and no
-     * closing wipe of an earlier step is still running, or [onFailed] is called when it failed. Neither is called once
-     * [close] has come.
+     * other wipe is still running, or [onFailed] is called when it failed (or the profile could not be made). Neither is
+     * called once [close] has come.
+     *
+     * M15 audit (Neon 6): the profile calls and the wipe wait until no wipe of an earlier step is in flight, so two
+     * steps' wipes of the one profile never overlap. [onFailed] also stands for an exception the profile calls throw
+     * when they run later, from another step's wipe answering; when they run now, they throw to the caller as before.
      */
     fun open(onReady: (profileName: String?) -> Unit, onFailed: () -> Unit = {}) {
         if (phase != Phase.NEW) return
         phase = Phase.OPENING
+        var runNow = true
+        closing.whenIdle {
+            if (phase != Phase.OPENING) return@whenIdle
+            if (runNow) {
+                begin(onReady, onFailed)
+            } else {
+                try {
+                    begin(onReady, onFailed)
+                } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+                    Timber.tag(TAG).w("web session could not be opened: ${e.javaClass.simpleName}")
+                    onFailed()
+                }
+            }
+        }
+        runNow = false
+    }
+
+    private fun begin(onReady: (profileName: String?) -> Unit, onFailed: () -> Unit) {
+        begun = true
         val name = if (useProfile) {
             store.profileNames().filter { it.startsWith(OLD_PROFILE_PREFIX) }.forEach { old ->
                 if (!store.deleteProfile(old)) store.wipeProfile(old) {}
@@ -126,7 +163,9 @@ internal class WebSessionScope(
             null
         }
         profileName = name
+        closing.started()
         store.wipeProfile(name) { ok ->
+            closing.finished()
             if (phase != Phase.OPENING) return@wipeProfile
             if (ok) {
                 // M15 audit S4: an earlier step's closing wipe may still be running on the same data.
@@ -145,11 +184,14 @@ internal class WebSessionScope(
     /** Removes everything the sign-in left. Call after the web view is destroyed. */
     fun close() {
         if (phase == Phase.CLOSED) return
-        val opened = phase != Phase.NEW
         phase = Phase.CLOSED
-        if (!opened) return
+        // Never began (never opened, or still waiting for an earlier wipe): it touched nothing, so there is nothing to wipe.
+        if (!begun) return
         val name = profileName
         profileName = null
+        // M15 audit (Neon 2): with profiles, no name means the profile was never made (making it threw). The default profile
+        // is every other web view's: it is never wiped then.
+        if (useProfile && name == null) return
         closing.started()
         store.wipeProfile(name) { closing.finished() }
     }

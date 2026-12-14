@@ -173,11 +173,13 @@ private fun AttachmentDto.toLoginAttachment(): LoginAttachment? {
     )
 }
 
-/** M15: a field with no ID or no sources (the old M3 shape decodes so) is dropped. */
+/**
+ * M15: a field with no ID (the old M3 shape decodes so) is dropped. A field with no sources is kept (M15 audit, Neon 3): the
+ * bridge's `extract_js` may be what fills it, and [checkCookieStep] refuses a step that needs it when no script can run.
+ */
 private fun CookieFieldDto.toCookieField(): CookieField? {
     if (id.isBlank()) return null
     val usable = sources.mapNotNull { it?.toCookieSource() }
-    if (usable.isEmpty()) return null
     return CookieField(id = id, required = required, sources = usable, pattern = pattern?.takeIf { it.isNotEmpty() })
 }
 

@@ -1,6 +1,6 @@
 # M15 Cookie login
 
-Status: partial: Neon and Fable audit fixes done, not merged; waiting for the owner's hand test (CI result of the Fable fixes: see "Fable audit fixes")
+Status: partial: Neon, Fable and second-round Neon audit fixes done, not merged; waiting for the owner's hand test (CI result of the latest fixes: see "Neon audit fixes, second round")
 Date: 2026-12-10
 Branch and pull request: `m/15-cookie-login` (one branch and one pull request for M15a and M15b, see Decisions)
 Upstream base: Element X v26.11.1 (unchanged); branched from `stonechat` at `09f0bd58` (M14's squash merge)
@@ -157,6 +157,35 @@ Verified for the Fable fixes:
 - CI on `10e370e9` (all the Fable fixes; the head after it adds only this log text and two preview images): all seven checks green. `fdroid` debug build; `:features:networks:impl:testDebugUnitTest` ran (not from cache): 546 tests passed, 0 failed, 7 skipped (the rig tests, which run in the rig workflow), among them `WebSessionScopeTest` 14, `GoRegexTest` 17, `CookieLoginCollectorTest` 24 and `WebLoginRulesTest` 9 (with `WebNavigationTest` and `LoginSiteTest`, in one file); the rig workflow (both homeserver configs, `BridgeRigTest` 7 of 7); previews rendered and published (the new `WebLoginContent_Day_10` and `_Night_10` show the long host cut at the start: `…rity-check.verify-your-login.attacker.example`); emulator smoke `exit 0` with every flow passing, including `19_web_login_blocked`, `17_web_login_cookies` (page text "Rig page: (loading|cookies set)" read, then Connected) and `18_web_login_localstorage` (through the listener: `listener=true`), and the invitee's flows. App log: `web view features: … multiProfile=false`, `web sign-in opening localhost: profile=false`, no line from the new guard, the wipe timeout, a refused pattern or a late match.
 - **The emulator's web view is 109.0.5414.123** (`com.google.android.webview`, from the new `dumpsys webviewupdate` line), so CI ran **wipe mode** again, and profile mode (web view 119 or later), the profile delete (S5), `DELETE_BROWSING_DATA` (133 or later) and the guard failing (S1) have still not run anywhere. A newer emulator image, or a newer web view installed on it, is needed for profile mode to get a CI run; not done here (the CI job is unchanged: API 33).
 - Not run on a device: everything in the "Not verified" lines above that this section does not move, plus the four hand-test steps it adds.
+
+## Neon audit fixes, second round (audit of 2026-12-14, head `812ff943`)
+
+A second Neon audit of the whole branch found 15 items (1 blocker, 1 high, 7 medium, 5 low, 1 note). The owner chose to fix them on this branch. Numbers below are that report's (not the first Neon round's).
+
+| # | Item | What was done | Covered by |
+|---|---|---|---|
+| 1 (blocker) | `GoRegex.hasNestedRepetition` looped for ever on an unclosed `(?` | A pattern with neither `)` nor `:` after `(?` ends the scan; `compile` now compiles with `Pattern.compile` before the nesting check, so a malformed pattern is refused first | `GoRegexTest` (`(?i`, `(?`, `abc(?def`, `(?P<n`, `((?`) |
+| 2 (high) | A failed `createProfile` made `close()` wipe the default profile | With profiles, `close()` never wipes when no profile name was set; a scope that never began touches nothing | `WebSessionScopeTest` |
+| 3 | A field with `sources: []` was dropped | Kept; `checkCookieStep` also refuses a step in which no field has a collectable source and no script can fill them | `ProvisioningClientTest`, `CookieStepSupportTest` |
+| 4 | `extract_js` ending in `;`; the retry could run on another origin | Trailing `;` and spaces are left off the expression form; `runExtract` checks `runsScriptsOn` before every run, the retry included | `WebScriptsTest` (text only: no JS engine in the unit tests) |
+| 5 | Subresources and frames skipped `UrlPolicy` | `shouldInterceptRequest` answers an empty 403 for a subresource to an IP address, a local name or a cleartext address (the rig's hosts stay allowed in debug), with no notice | `WebLoginRulesTest`, `UrlPolicy.blocksSubresource` |
+| 6 | Opening wipes were not tracked; `open()` ran beside a closing wipe | `ClosingWipes` counts every wipe; a step's profile calls and its wipe wait until none is in flight; if making the profile throws then, `onFailed` is called | `WebSessionScopeTest` (4 new, 3 rewritten) |
+| 7 | No `clearCache` in profile mode; one `try` for the whole tear-down | `clearCache` and `clearHistory` after `setProfile`; each tear-down call has its own guard, so `destroy()` always runs | not unit-testable (Android) |
+| 8 | An outbound link filled a regex-less redirect source; the return from a provider lost its headers; a blocked first load wedged `wentBack` | A regex-less redirect source takes only addresses on the login site; the main-frame request itself counts for headers; `WebNavigation.onPageStarted(url, canGoBack)` | `CookieLoginCollectorTest`, `WebLoginRulesTest` |
+| 9 | Auto-submit ran under the "Stop signing in?" dialog | `WebLoginContent` reports the dialog; the auto-submit effect waits while it is open and checks again before it sends | none (Compose; CI renders previews only) |
+| 10 | `put()` matched the regex on every poll | Returns before the match when the value is the same and already passed | `CookieLoginCollectorTest` (counts submissions to the match pool) |
+| 11 | Hidden mode ignored `loadFailed`, could submit after the timeout, had autofill on | A failed load counts as given up at once; no auto-submit after giving up; the page is released at the timeout; autofill off when hidden | none (Compose and Android) |
+| 12 | `\\++`, `\Q(?U)\E`, an interrupted wait | Escape parity for the possessive check; flag groups are looked for outside `\Q…\E` and escapes; an interrupted wait cancels or counts the run | `GoRegexTest` |
+| 13 | `__Host-` cookies got `Domain`; v3 steps with the same ID shared a key | No `Domain` for a `__Host-` name or for the login host written without a leading dot; `NeedsWeb.instance` counts web steps in the run and is part of `WebLoginPage.key` | `WebScriptsTest`, `NetworkLoginPresenterTest` |
+| 14 | Vacuous flow 19 assertion; no tests of the controller | The two rig pages now have different default passwords (`rig-cookies-…`, `rig-storage-…`) and flow 19 asserts the cookies one is not on the Networks list; tests added for 1, 2, 3, 4, 6, 8, 10, 12, 13 | not done: tests of `WebLoginController` and `AndroidWebSessionStore`, assertions of the new account in flows 17 and 18, a newer emulator image |
+| 15 (note) | Stale `BUILD_LOG.md` line | Updated | |
+
+Not done, and why: (2) releasing the controller when `view()` catches an exception or `onFailed` runs: the view has loaded nothing then, and the screen's own dispose does it; (8) restoring `mainFrameOnLoginSite` or showing `loadFailed` after a blocked first load (the blocked notice already shows); (12) `(?m:…)` is still an approximation for the whole pattern.
+
+Verified for these fixes:
+
+- Locally, not Gradle and not Android: the pure classes of the web package and their tests were compiled with Kotlin 2.0.21 (the compiler inside Gradle 8.14.3's `lib`, against OkHttp 4.12.0, kotlinx serialization 1.6.2, Truth and JUnit 4.13.2, Timber stubbed) and run with JUnit: 113 tests, 112 passed. The one failure, `UrlPolicyTest` "an international host is shown in its punycode form", is the desktop OkHttp 4.12's IDN handling (the project uses OkHttp 5.5.1) and is in code this round did not touch.
+- CI: see below.
 
 ## For the next hand test
 

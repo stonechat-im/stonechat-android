@@ -32,7 +32,7 @@ of the app.
 <script>
   var query = new URLSearchParams(location.search);
   var user = query.get("u") || "rig-web-cookies";
-  var pass = query.get("p") || "rig-not-a-real-password";
+  var pass = query.get("p") || "rig-cookies-not-a-real-password";
   function setCookies() {
     document.cookie = "username=" + encodeURIComponent(user) + "; path=/";
     document.cookie = "password=" + encodeURIComponent(pass) + "; path=/";

@@ -70,6 +70,16 @@ class CookieStepSupportTest {
     }
 
     @Test
+    fun `a field with no sources is filled by the extract script, and a step with nothing to read is refused (Neon 3)`() {
+        val fromScript = aCookieStep(aField("ua"), extractJs = "({ua: navigator.userAgent})")
+        assertThat(checkCookieStep(fromScript, WebFeatures.ALL, isDebug = false)).isNull()
+        assertThat(checkCookieStep(fromScript, WebFeatures.NONE, isDebug = false)).isEqualTo(WebRefusalReason.SOURCES_NOT_COLLECTABLE)
+        // Every field optional and none readable: the page could never finish, whatever the required flags say.
+        val optionalOnly = aCookieStep(aField("a", body, required = false), aField("b", required = false))
+        assertThat(checkCookieStep(optionalOnly, WebFeatures.ALL, isDebug = false)).isEqualTo(WebRefusalReason.SOURCES_NOT_COLLECTABLE)
+    }
+
+    @Test
     fun `js_required is refused when a script cannot run`() {
         val extract = aCookieStep(aField("a", cookie), extractJs = "1", jsRequired = true)
         assertThat(checkCookieStep(extract, WebFeatures.ALL, isDebug = false)).isNull()

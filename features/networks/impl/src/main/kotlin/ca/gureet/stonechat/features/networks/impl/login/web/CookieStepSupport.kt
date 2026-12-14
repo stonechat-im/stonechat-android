@@ -51,7 +51,8 @@ internal fun LoginStep.Cookies.canRunInitJs(features: WebFeatures) = initJs != n
  * - the login URL is not one [UrlPolicy] allows → [WebRefusalReason.URL_BLOCKED];
  * - a required field whose every source is one Stonechat cannot collect → [WebRefusalReason.SOURCES_NOT_COLLECTABLE],
  *   unless the step's `extract_js` can run: the bridge's script may return any field ("fields that are not present in
- *   the promise result must be extracted another way");
+ *   the promise result must be extracted another way"), and likewise a step in which no field has a source Stonechat can
+ *   collect at all, whatever the fields' `required` flags;
  * - `js_required` and a script the web view cannot run → [WebRefusalReason.JS_REQUIRED_UNSUPPORTED].
  */
 internal fun checkCookieStep(step: LoginStep.Cookies, features: WebFeatures, isDebug: Boolean): WebRefusalReason? {
@@ -64,6 +65,8 @@ internal fun checkCookieStep(step: LoginStep.Cookies, features: WebFeatures, isD
     }
     val extractCanFill = step.canRunExtractJs(features)
     val stuck = step.fields.any { field -> field.required && field.sources.none { it.isCollectable(features) } }
-    if (stuck && !extractCanFill) return WebRefusalReason.SOURCES_NOT_COLLECTABLE
+    // M15 audit (Neon 3): a step where no field has a source this web view can read would load a page that can never finish.
+    val nothingToRead = step.fields.none { field -> field.sources.any { it.isCollectable(features) } }
+    if ((stuck || nothingToRead) && !extractCanFill) return WebRefusalReason.SOURCES_NOT_COLLECTABLE
     return null
 }

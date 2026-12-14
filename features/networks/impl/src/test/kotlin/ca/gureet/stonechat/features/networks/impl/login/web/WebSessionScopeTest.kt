@@ -17,6 +17,8 @@ import org.junit.Test
 private class FakeWebSessionStore(
     private val names: List<String> = emptyList(),
     private val undeletable: Set<String> = emptySet(),
+    /** Making a profile throws, as `ProfileStore` can. */
+    private val createFails: Boolean = false,
 ) : WebSessionStore {
     val calls = mutableListOf<String>()
     private val pendingWipes = mutableListOf<(Boolean) -> Unit>()
@@ -30,6 +32,7 @@ private class FakeWebSessionStore(
 
     override fun createProfile(name: String) {
         calls += "create $name"
+        if (createFails) throw IllegalStateException("no profile")
     }
 
     override fun wipeProfile(profileName: String?, done: (Boolean) -> Unit) {
@@ -211,21 +214,25 @@ class WebSessionScopeTest {
     }
 
     @Test
-    fun `a page also waits for a closing wipe that was asked for before it opened (S4)`() {
+    fun `a step that opens while a closing wipe runs does nothing to the data until it has finished (S4, Neon 6)`() {
         val store = FakeWebSessionStore()
         val closing = ClosingWipes()
         val first = aScope(store, useProfile = true, closing = closing)
         first.open(onReady = {})
         store.finishWipe()
         first.close()
+        val callsBefore = store.calls.size
 
         val second = aScope(store, useProfile = true, closing = closing)
         var secondReady = 0
         second.open(onReady = { secondReady++ })
-        // The second step's own wipe finishes first; the first step's closing wipe, asked for before it opened, is still running.
-        store.finishWipeAt(1)
+        // Neon 6: not even a delete, a create or a wipe is made while the first step's wipe is in flight.
+        assertThat(store.calls).hasSize(callsBefore)
+        // The closing wipe answers: now the second step makes its profile and wipes it, and only then is the page ready.
+        store.finishWipe()
+        assertThat(store.calls.drop(callsBefore)).containsExactly("list", "delete $fixed", "create $fixed", "wipe $fixed").inOrder()
         assertThat(secondReady).isEqualTo(0)
-        store.finishWipeAt(0)
+        store.finishWipe()
         assertThat(secondReady).isEqualTo(1)
     }
 
@@ -241,15 +248,14 @@ class WebSessionScopeTest {
         val second = aScope(store, useProfile = false, closing = closing)
         var secondReady = 0
         second.open(onReady = { secondReady++ })
-        // The second step's own wipe finishes; the first step's closing wipe (the oldest) is still running.
-        store.finishWipeAt(1)
+        store.finishWipe(ok = false)
         assertThat(secondReady).isEqualTo(0)
-        store.finishWipeAt(0, ok = false)
+        store.finishWipe()
         assertThat(secondReady).isEqualTo(1)
     }
 
     @Test
-    fun `a step closed while its page waits for a closing wipe never loads (S4)`() {
+    fun `a step closed while it waits for a wipe touches nothing and never loads (S4)`() {
         val store = FakeWebSessionStore()
         val closing = ClosingWipes()
         val first = aScope(store, useProfile = false, closing = closing)
@@ -260,13 +266,67 @@ class WebSessionScopeTest {
         val second = aScope(store, useProfile = false, closing = closing)
         var secondReady = 0
         second.open(onReady = { secondReady++ })
-        store.finishWipeAt(1)
-        // The person leaves: the second step closes too, and wipes in its turn.
+        // The person leaves: the second step closes too, before it began. It has nothing to wipe.
         second.close()
-        store.finishWipeAt(0)
-        store.finishWipeAt(0)
+        store.finishWipe()
         assertThat(secondReady).isEqualTo(0)
         assertThat(second.isClosed).isTrue()
+        // The first step's open and close, nothing from the second.
+        assertThat(store.calls.count { it.startsWith("wipe") }).isEqualTo(2)
+    }
+
+    @Test
+    fun `an opening wipe that is still running holds back the next step, even after its own step closed (Neon 6)`() {
+        val store = FakeWebSessionStore()
+        val closing = ClosingWipes()
+        val first = aScope(store, useProfile = true, closing = closing)
+        first.open(onReady = {})
+        // The first step closes while its opening wipe has not answered: that wipe and the closing one are both running.
+        first.close()
+        val second = aScope(store, useProfile = true, closing = closing)
+        var secondReady = 0
+        second.open(onReady = { secondReady++ })
+        assertThat(store.calls.count { it.startsWith("wipe") }).isEqualTo(2)
+
+        // The opening wipe answers; the closing one has not: the second step still waits.
+        store.finishWipeAt(0)
+        assertThat(store.calls.count { it.startsWith("wipe") }).isEqualTo(2)
+        // The closing wipe answers: the second step begins its own wipe, and its page is ready only after it.
+        store.finishWipeAt(0)
+        assertThat(store.calls.count { it.startsWith("wipe") }).isEqualTo(3)
+        assertThat(secondReady).isEqualTo(0)
+        store.finishWipe()
+        assertThat(secondReady).isEqualTo(1)
+    }
+
+    @Test
+    fun `if the profile cannot be made, close never wipes the default profile (Neon 2)`() {
+        val store = FakeWebSessionStore(createFails = true)
+        val scope = aScope(store, useProfile = true)
+        val thrown = runCatching { scope.open(onReady = {}) }.exceptionOrNull()
+        assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
+        scope.close()
+        assertThat(store.calls.filter { it.startsWith("wipe") }).isEmpty()
+        assertThat(scope.isClosed).isTrue()
+    }
+
+    @Test
+    fun `a profile that cannot be made when a step's turn comes fails that step without throwing (Neon 6)`() {
+        val broken = FakeWebSessionStore(createFails = true)
+        val closing = ClosingWipes()
+        val first = aScope(broken, useProfile = false, closing = closing)
+        first.open(onReady = {})
+        broken.finishWipe()
+        first.close()
+
+        val second = aScope(broken, useProfile = true, closing = closing)
+        var failed = 0
+        second.open(onReady = {}, onFailed = { failed++ })
+        // The first step's closing wipe answers, the second step's turn comes, and making its profile throws.
+        broken.finishWipe()
+        assertThat(failed).isEqualTo(1)
+        second.close()
+        assertThat(broken.calls.count { it.startsWith("wipe") }).isEqualTo(2)
     }
 
     @Test

@@ -52,7 +52,8 @@ internal data class CollectorState(
  * - A header source applies only to requests to the login page's own site ([LoginSite.contains], M15 audit, Neon 5)
  *   and, when it has one, that its `request_url_regex` matches.
  * - A redirect source with a `request_url_regex` applies to the addresses it matches. One without applies only to
- *   addresses [UrlPolicy] allows (M15 audit, Neon 8), so a blocked `http` or `intent:` address is never sent.
+ *   addresses [UrlPolicy] allows and that are on the login site (M15 audit, Neon 8), so a blocked `http` or `intent:`
+ *   address, or a link to another site, is never sent.
  * - A regex that cannot be compiled matches no URL, so a broken filter never widens what is read.
  * - Local storage is taken only from the login page's own origin (M15 audit, Neon 9).
  * - A later non-empty value replaces an earlier one, except that a value failing the field's pattern never replaces one
@@ -132,8 +133,10 @@ internal class CookieLoginCollector(
      * [UrlPolicy] allows the address; a source without its own `request_url_regex` takes only such addresses.
      */
     fun onRedirect(url: String, allowedByPolicy: Boolean): Boolean = offer(CollectedFrom.REDIRECT_URL) { source ->
+        // M15 audit (Neon 8): without its own regex, a source takes only an address on the login site, so a link to another
+        // site (a privacy policy, a sign-in provider) the person happened to follow is not a "redirect".
         val applies = source.type == CookieSourceType.REDIRECT_URL &&
-            (if (source.requestUrlRegex == null) allowedByPolicy else urlAllowed(source, url))
+            (if (source.requestUrlRegex == null) allowedByPolicy && isOnLoginSite(url) else urlAllowed(source, url))
         url.takeIf { applies }
     }
 
@@ -193,13 +196,16 @@ internal class CookieLoginCollector(
 
     private fun put(id: String, value: String, from: CollectedFrom): Boolean {
         if (value.isEmpty() || value.length > MAX_VALUE_LENGTH) return false
+        val current = entries[id]
+        // M15 audit (Neon 10): the same value that already passed is not matched again, so a poll every two seconds does
+        // not send a regex run to the match thread for every field it has.
+        if (current != null && current.value == value && current.matchesPattern) return false
         val pattern = fieldPatterns[id]
         val matches = pattern == null || pattern.match(value) == GoRegex.Match.YES
-        val current = entries[id]
         if (current != null) {
             if (current.value == value) {
                 // M15 audit S7: a check that was late or gave up earlier is made again with every read, and a pass now counts.
-                if (current.matchesPattern || !matches) return false
+                if (!matches) return false
                 entries[id] = Entry(current.value, current.from, matchesPattern = true)
                 return true
             }

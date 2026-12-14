@@ -57,6 +57,46 @@ class GoRegexTest {
     }
 
     @Test
+    fun `an unclosed group opener is ignored and never loops (Neon audit 1)`() {
+        for (pattern in listOf("(?i", "(?", "abc(?def", "(?P<n", "((?")) {
+            assertThat(GoRegex.compile(pattern)).isNull()
+        }
+        // Read directly, with no compile in front of it: it stops at once.
+        assertThat(GoRegex.hasNestedRepetition("(?i")).isFalse()
+        assertThat(GoRegex.hasNestedRepetition("(?")).isFalse()
+        assertThat(GoRegex.hasNestedRepetition("abc(?def")).isFalse()
+    }
+
+    @Test
+    fun `a possessive quantifier after an escaped backslash is refused (Neon audit 12)`() {
+        // `\\` is a backslash, so `\\++` is a quantifier followed by a possessive one.
+        assertThat(GoRegex.translate("""\\++""")).isNull()
+        // `a\++` is an escaped plus repeated one or more times.
+        assertThat(GoRegex.translate("""a\++""")).isNotNull()
+        assertThat(GoRegex.compile("""a\++""")!!.matches("a+++")).isTrue()
+    }
+
+    @Test
+    fun `a flag group inside a quoted run or after an escape is not a flag group (Neon audit 12)`() {
+        assertThat(GoRegex.compile("""\Q(?U)\E""")!!.matches("(?U)")).isTrue()
+        assertThat(GoRegex.compile("""\(?U\)""")).isNotNull()
+        // A real one still refuses.
+        assertThat(GoRegex.compile("(?U)a+")).isNull()
+    }
+
+    @Test
+    fun `an interrupted wait cancels the queued run and counts nothing (Neon audit 12)`() {
+        withBlockedRegexExecutor {
+            Thread.currentThread().interrupt()
+            val result = GoRegex.runWithTimeout(5_000) { true }
+            // The interrupt is put back for the caller.
+            assertThat(Thread.interrupted()).isTrue()
+            assertThat(result).isEqualTo(GoRegex.Match.LATE)
+            assertThat(GoRegex.stuckMatches()).isEqualTo(0)
+        }
+    }
+
+    @Test
     fun `an uncompilable, empty or too long pattern is ignored`() {
         assertThat(GoRegex.compile("(unclosed")).isNull()
         assertThat(GoRegex.compile("[abc")).isNull()

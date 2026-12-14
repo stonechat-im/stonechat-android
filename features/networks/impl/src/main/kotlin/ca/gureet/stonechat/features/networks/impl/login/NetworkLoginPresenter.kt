@@ -234,7 +234,7 @@ internal fun LoginProgress.toScreenStep(
         when (val decision = UrlPolicy.check(step.url, isDebug)) {
             is UrlPolicy.Decision.Allowed -> LoginScreenStep.WebLogin(
                 page = WebLoginPage(
-                    key = "${step.loginId}/${step.stepId}/${step.txnId.orEmpty()}",
+                    key = "${step.loginId}/${step.stepId}/${step.txnId.orEmpty()}/$instance",
                     step = step,
                     host = decision.host,
                     isDebug = isDebug,

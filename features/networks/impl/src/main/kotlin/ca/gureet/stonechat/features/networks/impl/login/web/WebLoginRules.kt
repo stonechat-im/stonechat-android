@@ -75,8 +75,17 @@ internal class WebLoginRules(
      * Whether a request's headers are worth reading: some header source exists, the main frame is on the login site
      * (M15 audit S6) and the request goes to the login site (M15 audit, Neon 5). Safe on the web view's background thread.
      */
-    fun readsHeadersOf(requestUrl: String): Boolean =
-        collector.headerNames.isNotEmpty() && mainFrameOnLoginSite && collector.isOnLoginSite(requestUrl)
+    fun readsHeadersOf(requestUrl: String, isForMainFrame: Boolean = false): Boolean =
+        // M15 audit (Neon 8): a main-frame request to the login site counts even when the page shown is still another
+        // site's (the return from a sign-in provider): `shouldInterceptRequest` is asked before `onPageStarted` has moved
+        // [mainFrameOnLoginSite]. The caller has already refused a main-frame address the policy blocks.
+        collector.headerNames.isNotEmpty() && (mainFrameOnLoginSite || isForMainFrame) && collector.isOnLoginSite(requestUrl)
+
+    /**
+     * M15 audit (Neon 5): a subresource or frame request that is refused, whatever page asks: an IP address, a local name
+     * (`localhost`, `router.local`) or a cleartext address, except the rig's hosts in debug builds ([UrlPolicy.blocksSubresource]).
+     */
+    fun blocksSubresource(url: String): Boolean = UrlPolicy.blocksSubresource(url, isDebug)
 
     /** Whether a main-frame address may be taken as a "redirect URL" value: only while the main frame is on the login site (M15 audit S6). */
     val readsRedirects: Boolean get() = mainFrameOnLoginSite
@@ -132,12 +141,15 @@ internal class WebNavigation(private val isDebug: Boolean) {
         blockedNotice = true
     }
 
-    /** `onPageStarted`. */
-    fun onPageStarted(url: String): PageStart {
+    /**
+     * `onPageStarted`. [canGoBack] (M15 audit, Neon 8): the view has a page to go back to. Without one nothing goes back, so
+     * the next allowed page must not be taken for the one the view went back to.
+     */
+    fun onPageStarted(url: String, canGoBack: Boolean = true): PageStart {
         val host = hostOf(url)
         if (host == null) {
             blockedNotice = true
-            wentBack = true
+            wentBack = canGoBack
             return PageStart.StopAndGoBack
         }
         if (wentBack) {

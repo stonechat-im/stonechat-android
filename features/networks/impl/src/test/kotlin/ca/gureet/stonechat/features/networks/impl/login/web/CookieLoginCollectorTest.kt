@@ -13,6 +13,12 @@ import ca.gureet.stonechat.features.networks.impl.client.CookieSourceType
 import ca.gureet.stonechat.features.networks.impl.client.LoginStep
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import java.util.concurrent.Callable
+import java.util.concurrent.Future
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 internal fun aSource(
     type: CookieSourceType,
@@ -246,6 +252,40 @@ class CookieLoginCollectorTest {
     }
 
     @Test
+    fun `a redirect source without a regex does not take a link to another site (Neon 8)`() {
+        val step = aCookieStep(aField("url", aSource(CookieSourceType.REDIRECT_URL)))
+        val collector = collectorFor(step)
+        // An allowed address, but not the login site's: a privacy policy, or a sign-in provider.
+        collector.onRedirect("https://accounts.example.net/signin", allowedByPolicy = true)
+        assertThat(collector.state.values.isEmpty()).isTrue()
+        collector.onRedirect("https://login.example.org/callback?code=1", allowedByPolicy = true)
+        assertThat(collector.state.values.asMap()).containsExactly("url", "https://login.example.org/callback?code=1")
+    }
+
+    @Test
+    fun `a value that already passed its pattern is not matched again on every read (Neon 10)`() {
+        val counting = CountingExecutor()
+        val previous = GoRegex.executor
+        GoRegex.executor = counting
+        try {
+            val step = aCookieStep(aField("c_user", aSource(CookieSourceType.COOKIE, "c_user"), pattern = "^[0-9]+$"))
+            val collector = collectorFor(step)
+            // The pattern is compiled with no match yet.
+            val before = counting.submitted.get()
+            assertThat(collector.onCookies("https://login.example.org/", "c_user=12345")).isTrue()
+            assertThat(counting.submitted.get()).isEqualTo(before + 1)
+            // Two more polls with the same cookie: no change, and no match run.
+            assertThat(collector.onCookies("https://login.example.org/", "c_user=12345")).isFalse()
+            assertThat(collector.onCookies("https://login.example.org/", "c_user=12345")).isFalse()
+            assertThat(counting.submitted.get()).isEqualTo(before + 1)
+            assertThat(collector.state.readyForAutoSubmit).isTrue()
+        } finally {
+            GoRegex.executor = previous
+            counting.shutdown()
+        }
+    }
+
+    @Test
     fun `local storage values fill their fields`() {
         val step = aCookieStep(
             aField("username", aSource(CookieSourceType.LOCAL_STORAGE, "username")),
@@ -372,5 +412,15 @@ class RedirectCaptureTest {
         assertThat(RedirectCapture.counts("data:text/html,x", isForMainFrame = true)).isFalse()
         assertThat(RedirectCapture.counts("no-scheme", isForMainFrame = true)).isFalse()
         assertThat(RedirectCapture.counts("https://example.org/" + "a".repeat(UrlPolicy.MAX_URL_LENGTH), isForMainFrame = true)).isFalse()
+    }
+}
+
+/** A thread pool that counts the matches sent to it, to show a read does not send one it does not need. */
+private class CountingExecutor : ThreadPoolExecutor(0, Int.MAX_VALUE, 5, TimeUnit.SECONDS, SynchronousQueue()) {
+    val submitted = AtomicInteger()
+
+    override fun <T> submit(task: Callable<T>): Future<T> {
+        submitted.incrementAndGet()
+        return super.submit(task)
     }
 }

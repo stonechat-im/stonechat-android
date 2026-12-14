@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,9 +106,13 @@ internal fun WebLoginContent(
     /** Back inside the page: true when the page went back one page, false when it has no history. */
     onPageBack: () -> Boolean = { false },
     pageArea: @Composable (Modifier) -> Unit = { WebPagePlaceholder(it) },
+    /** M15 audit (Neon 9): told whenever the "Stop signing in?" dialog opens or closes, so nothing is sent while it is open. */
+    onStopDialogChange: (Boolean) -> Unit = {},
 ) {
     SecureWindow(enabled = true, content = chrome.host)
     var showStop by remember { mutableStateOf(showStopDialogInitially) }
+    val latestOnStopDialogChange by rememberUpdatedState(onStopDialogChange)
+    LaunchedEffect(showStop) { latestOnStopDialogChange(showStop) }
     val askToStop = { showStop = true }
     BackHandler {
         if (chrome.hidden || !onPageBack()) askToStop()

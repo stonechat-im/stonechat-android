@@ -71,7 +71,10 @@ internal object WebScripts {
      * The snippet's function is made outside the wrapper, in the page's global scope, and passed in as `run`.
      */
     fun extract(snippet: String, asBody: Boolean): String {
-        val run = if (asBody) "new Function(${JsonPrimitive(snippet)})" else "function () {\nreturn (\n$snippet\n);\n}"
+        // M15 audit (Neon 4): an expression is wrapped in `return (…)`, where a closing `;` is a syntax error. A script that
+        // ends with one (`(function () { … })();`) is the usual shape, so the trailing semicolons and spaces are left off.
+        val expression = snippet.trimEnd { it == ';' || it.isWhitespace() }
+        val run = if (asBody) "new Function(${JsonPrimitive(snippet)})" else "function () {\nreturn (\n$expression\n);\n}"
         val wrapper = """
             (function (run) {
               var post = function (kind, values) {
@@ -154,9 +157,12 @@ internal object WebScripts {
         if (!isRigHost && UrlPolicy.isIpAddress(domain)) return null
         val url = "${if (isRigHost) "http" else "https"}://$domain${cookie.path}"
         if (UrlPolicy.check(url, isDebug) !is UrlPolicy.Decision.Allowed) return null
+        // M15 audit (Neon 13): a `__Host-` cookie must not carry a `Domain` attribute (Chromium rejects it), and a cookie for the
+        // login host itself, written without a leading dot, is host-only.
+        val hostOnly = cookie.name.startsWith("__Host-") || (!cookie.domain.trim().startsWith(".") && domain == site.host)
         val text = buildString {
             append(cookie.name).append('=').append(cookie.value)
-            if (!isRigHost) append("; Domain=").append(domain)
+            if (!isRigHost && !hostOnly) append("; Domain=").append(domain)
             append("; Path=").append(cookie.path)
             if (cookie.secure) append("; Secure")
             if (cookie.httpOnly) append("; HttpOnly")

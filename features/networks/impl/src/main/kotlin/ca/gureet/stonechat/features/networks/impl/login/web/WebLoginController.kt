@@ -194,17 +194,24 @@ internal class WebLoginController(
         released = true
         handler.removeCallbacksAndMessages(null)
         webView?.let { view ->
-            try {
-                view.stopLoading()
-                view.clearCache(true)
-                view.clearHistory()
-                view.clearFormData()
-                (view.parent as? ViewGroup)?.removeView(view)
-                view.removeAllViews()
-                view.destroy()
-            } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
-                // M15 audit S1: a view that fails to tear down must not stop the session's data from being wiped below.
-                Timber.tag(TAG).w("web view could not be torn down: ${e.javaClass.simpleName}")
+            // M15 audit (Neon 7): one guard for each step, so a call that throws (the cache after a renderer crash) cannot
+            // skip taking the view out of its parent or destroying it. Nothing here may stop the session's data from
+            // being wiped below (S1).
+            val tearDown = listOf<() -> Unit>(
+                { view.stopLoading() },
+                { view.clearCache(true) },
+                { view.clearHistory() },
+                { view.clearFormData() },
+                { (view.parent as? ViewGroup)?.removeView(view) },
+                { view.removeAllViews() },
+                { view.destroy() },
+            )
+            for (action in tearDown) {
+                try {
+                    action()
+                } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+                    Timber.tag(TAG).w("web view could not be torn down: ${e.javaClass.simpleName}")
+                }
             }
         }
         webView = null
@@ -219,6 +226,10 @@ internal class WebLoginController(
             // A profile must be set before the web view is used for anything else.
             val manager = if (profileName != null) {
                 WebViewCompat.setProfile(view, profileName)
+                // M15 audit (Neon 7): the wipe of a profile does not clear the network cache on web views before 133, so
+                // what a sign-in that ended badly left in it is cleared here too.
+                view.clearCache(true)
+                view.clearHistory()
                 ProfileStore.getInstance().getOrCreateProfile(profileName).cookieManager
             } else {
                 // Wipe mode: the disk cache is shared with every other web view of the app.
@@ -287,7 +298,8 @@ internal class WebLoginController(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // M15 audit D3: on, so a password manager can offer the person's saved sign-in, after it has checked the page's
             // address (the web domain the web view reports to the autofill service). It was off in the first version.
-            view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+            // M15 audit (Neon 11): not for a page that runs where nobody sees it; there is nothing to offer a password to.
+            view.importantForAutofill = if (step.hidden) View.IMPORTANT_FOR_AUTOFILL_NO else View.IMPORTANT_FOR_AUTOFILL_YES
         }
 
         manager.setAcceptCookie(true)
@@ -356,6 +368,9 @@ internal class WebLoginController(
     private fun runExtract(view: WebView) {
         val snippet = step.extractJs ?: return
         if (!canExtract || !listenerAdded) return
+        // M15 audit (Neon 4): checked before every run, the retry as a function body included: the page may have moved to
+        // another origin since the first run was asked for.
+        if (!rules.runsScriptsOn(view.url)) return
         val asBody = extractAsBody
         view.evaluateJavascript(WebScripts.extract(snippet, asBody)) { result ->
             if (released) return@evaluateJavascript
@@ -420,10 +435,14 @@ internal class WebLoginController(
                     navigation.onBlockedRequest()
                     publishNotice()
                 }
-                return WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                return blockedResponse()
             }
+            // M15 audit (Neon 5): a subresource or a frame to an IP address, a local name or a cleartext address is not
+            // loaded either (the network security config allows cleartext to `localhost` and the like in every build).
+            // No notice: the page itself is still there.
+            if (!request.isForMainFrame && rules.blocksSubresource(url)) return blockedResponse()
             // M15 audit (Neon 5): only requests to the login site; the collector checks again on the main thread.
-            if (rules.readsHeadersOf(url)) {
+            if (rules.readsHeadersOf(url, request.isForMainFrame)) {
                 val names = collector.headerNames
                 val wanted = request.requestHeaders.orEmpty().filterKeys { it.lowercase() in names }
                 if (wanted.isNotEmpty()) {
@@ -440,12 +459,16 @@ internal class WebLoginController(
             return null
         }
 
+        private fun blockedResponse() =
+            WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             if (released) return
             // Before the address is offered: a page that starts on the login site may supply values from now on.
             rules.onMainFrameAt(url)
             onMainFrameAddress(url)
-            val start = navigation.onPageStarted(url)
+            // M15 audit (Neon 8): "went back" only when there is a page to go back to.
+            val start = navigation.onPageStarted(url, canGoBack = view.canGoBack())
             publishNotice()
             when (start) {
                 WebNavigation.PageStart.StopAndGoBack -> {

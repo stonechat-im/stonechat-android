@@ -79,4 +79,4 @@ appId: ca.gureet.stonechat.debug
     visible:
       id: "stonechat-networks-connected"
     timeout: 20000
-- assertNotVisible: "rig-web-cookies"
+- assertNotVisible: "rig-cookies-not-a-real-password"

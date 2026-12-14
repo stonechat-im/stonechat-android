@@ -151,7 +151,9 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
                 // The JVM's deadline, or a stack overflow in Java's recursive matcher.
                 Match.GAVE_UP
             } catch (e: InterruptedException) {
+                // M15 audit (Neon 12): the wait ended, so a queued run is cancelled and a running one is counted and interrupted.
                 Thread.currentThread().interrupt()
+                endWait(state, future)
                 Match.LATE
             }
         }
@@ -258,6 +260,9 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
                                 i = close + 1
                                 continue
                             }
+                            // M15 audit (Neon 1): neither `)` nor `:` follows, as in `(?i` or `(?`. The pattern cannot compile; stop
+                            // reading it (this used to set `i` to 0 and loop until memory ran out).
+                            if (colon < 0) return false
                             stack.addLast(Frame())
                             i = colon + 1
                         } else if (named) {
@@ -294,16 +299,18 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
             if (goPattern.isNullOrEmpty()) return null
             if (goPattern.length > MAX_PATTERN_LENGTH) return refused("too long", goPattern)
             val java = translate(goPattern) ?: return refused("unsupported syntax", goPattern)
-            if (hasNestedRepetition(goPattern)) return refused("nested repetition", goPattern)
-            return try {
-                GoRegex(Pattern.compile(java, Pattern.UNIX_LINES or Pattern.UNICODE_CASE))
+            // M15 audit (Neon 1): compiled before the nesting check, so a malformed pattern is refused cleanly first.
+            val compiled = try {
+                Pattern.compile(java, Pattern.UNIX_LINES or Pattern.UNICODE_CASE)
             } catch (e: PatternSyntaxException) {
-                refused("does not compile", goPattern)
+                return refused("does not compile", goPattern)
             } catch (e: IllegalArgumentException) {
-                refused("does not compile", goPattern)
+                return refused("does not compile", goPattern)
             } catch (e: StackOverflowError) {
-                refused("does not compile", goPattern)
+                return refused("does not compile", goPattern)
             }
+            if (hasNestedRepetition(goPattern)) return refused("nested repetition", goPattern)
+            return GoRegex(compiled)
         }
 
         private fun refused(reason: String, goPattern: String): GoRegex? {
@@ -329,13 +336,44 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
 
         private val LOOK_AROUNDS = listOf("(?=", "(?!", "(?<=", "(?<!", "(?>")
 
+        /** True when the character at [index] is escaped: an odd number of backslashes come right before it. */
+        private fun isEscaped(p: String, index: Int): Boolean {
+            var backslashes = 0
+            var k = index - 1
+            while (k >= 0 && p[k] == '\\') {
+                backslashes++
+                k--
+            }
+            return backslashes % 2 == 1
+        }
+
+        /** [p] without its `\Q…\E` runs and escaped characters, so a flag group is only looked for in the pattern's own syntax. */
+        private fun withoutLiterals(p: String): String {
+            val out = StringBuilder(p.length)
+            var i = 0
+            while (i < p.length) {
+                if (p[i] == '\\' && i + 1 < p.length) {
+                    if (p[i + 1] == 'Q') {
+                        val end = p.indexOf("\\E", i + 2)
+                        i = if (end < 0) p.length else end + 2
+                    } else {
+                        i += 2
+                    }
+                } else {
+                    out.append(p[i])
+                    i++
+                }
+            }
+            return out.toString()
+        }
+
         /** A flag group such as `(?i)`, `(?sm:` or `(?-U)`. */
         private val FLAG_GROUP = Regex("""\(\?([a-zA-Z-]+)[:)]""")
 
         /** Go's syntax in Java's, or null when the pattern cannot be carried over safely. See the class comment. */
         @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth", "ReturnCount")
         fun translate(goPattern: String): String? {
-            val flagGroups = FLAG_GROUP.findAll(goPattern).map { it.groupValues[1] }.toList()
+            val flagGroups = FLAG_GROUP.findAll(withoutLiterals(goPattern)).map { it.groupValues[1] }.toList()
             if (flagGroups.any { 'U' in it }) return null
             // Multi-line mode switched on anywhere: keep `$` as it is (an approximation for a group-local `(?m:…)`).
             val multiLine = flagGroups.any { 'm' in it.substringBefore('-') }
@@ -421,7 +459,7 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
                     // Look-arounds and atomic groups: not RE2.
                     c == '(' && LOOK_AROUNDS.any { p.startsWith(it, i) } -> return null
                     // A possessive quantifier (`a*+`, `a{2}+`): not RE2. (Escapes were consumed above.)
-                    c == '+' && i > 0 && p[i - 1] in "*+?}" && (i < 2 || p[i - 2] != '\\') -> return null
+                    c == '+' && i > 0 && p[i - 1] in "*+?}" && !isEscaped(p, i - 1) -> return null
                     c == '(' && (p.startsWith("(?P<", i) || p.startsWith("(?<", i)) -> {
                         val close = p.indexOf('>', i)
                         if (close < 0) return null

@@ -305,9 +305,10 @@ class ProvisioningClientTest {
 
         answer(200, BridgeFixtures.STEP_COOKIES_BODY_ONLY)
         val body = (client.startLogin(bridgeUrl, "body") as BridgeResult.Success).value as LoginStep.Cookies
-        // The null source and the null field are dropped; a field with no sources is dropped.
-        assertThat(body.fields.map { it.id }).containsExactly("session")
-        assertThat(body.fields.single().sources.single().type).isEqualTo(CookieSourceType.REQUEST_BODY)
+        // The null source and the null field are dropped; a field with no sources is kept (Neon 3): `extract_js` may fill it.
+        assertThat(body.fields.map { it.id }).containsExactly("session", "empty").inOrder()
+        assertThat(body.fields.first().sources.single().type).isEqualTo(CookieSourceType.REQUEST_BODY)
+        assertThat(body.fields.last().sources).isEmpty()
 
         answer(200, BridgeFixtures.STEP_COOKIES_OLD_SHAPE)
         val old = (client.startLogin(bridgeUrl, "old") as BridgeResult.Success).value as LoginStep.Cookies

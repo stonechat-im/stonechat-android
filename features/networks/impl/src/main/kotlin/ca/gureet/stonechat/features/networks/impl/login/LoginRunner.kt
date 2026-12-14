@@ -71,6 +71,11 @@ internal sealed interface LoginProgress {
         val step: LoginStep.Cookies,
         val submitting: Boolean = false,
         val restarted: Boolean = false,
+        /**
+         * M15 audit (Neon 13): the number of the step in its run. A v3 bridge sends no transaction ID, so a second `cookies`
+         * step with the same step ID would otherwise look like the first and keep its web view.
+         */
+        val instance: Int = 0,
     ) : LoginProgress
 
     /** M15: a web sign-in Stonechat will not run (brief, decision 4). The login process has been ended. */
@@ -404,6 +409,8 @@ internal class LoginRunner(
         var openProcessId: String? = null
         // How many different steps this run has shown, for "Try again goes back to the first step".
         var stepsShown = 0
+        // M15 audit (Neon 13): counts every web step shown, also one that repeats the step ID of the one before.
+        var webStepsShown = 0
         var lastShownStepId: String? = null
         fun failRun(failure: LoginFailure, logLine: String) = fail(failure, logLine, afterFirstStep = stepsShown > 1)
         try {
@@ -495,7 +502,7 @@ internal class LoginRunner(
                         val answer = CompletableDeferred<WebAnswer>()
                         webAnswer = answer
                         Timber.tag(TAG).d("login step: cookies, ${step.fields.size} fields, hidden=${step.hidden}")
-                        progress.value = LoginProgress.NeedsWeb(step = step, restarted = restarted && stepsShown == 1)
+                        progress.value = LoginProgress.NeedsWeb(step = step, restarted = restarted && stepsShown == 1, instance = ++webStepsShown)
                         val values = answer.await().values
                         webAnswer = null
                         result = submitWithRepeats { api.submitCookies(bridgeUrl, step, values) }

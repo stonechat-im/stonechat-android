@@ -9,6 +9,7 @@ package ca.gureet.stonechat.features.networks.impl.login.web
 
 import ca.gureet.stonechat.features.networks.impl.client.InitialCookie
 import com.google.common.truth.Truth.assertThat
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
 
 class WebScriptsTest {
@@ -64,6 +65,35 @@ class WebScriptsTest {
             assertThat(script).contains("if (typeof r === \"function\") r = r();")
             assertThat(script).contains("Promise.resolve(r).then(done, fail);")
         }
+    }
+
+    @Test
+    fun `an extract expression that ends with a semicolon is not wrapped with it (Neon 4)`() {
+        val iife = "(function() { return { token: \"abc\" }; })();"
+        val script = WebScripts.extract("$iife\n  ", asBody = false)
+        // The semicolon that closes the call, and the spaces after it, are gone; the one inside the function stays.
+        assertThat(script).contains("})(function () {\nreturn (\n(function() { return { token: \"abc\" }; })()\n);\n});")
+        assertThat(script).doesNotContain("})();\n);")
+        // As a function body the text is kept whole: a trailing semicolon is fine there.
+        assertThat(WebScripts.extract(iife, asBody = true)).contains(JsonPrimitive(iife).toString())
+    }
+
+    @Test
+    fun `a __Host- cookie and a cookie for the login host itself are set without a Domain attribute (Neon 13)`() {
+        val site = LoginSite.of("https://www.example.org/login", ::testRegistrable)
+        val hostCookie = InitialCookie(name = "__Host-s", value = "v", domain = "www.example.org", path = "/", secure = true, httpOnly = true)
+        assertThat(WebScripts.initialCookie(hostCookie, site, isDebug = false))
+            .isEqualTo("https://www.example.org/" to "__Host-s=v; Path=/; Secure; HttpOnly")
+        // Even when the bridge wrote a parent domain: that prefix never takes one.
+        assertThat(WebScripts.initialCookie(hostCookie.copy(domain = ".example.org"), site, isDebug = false)?.second)
+            .isEqualTo("__Host-s=v; Path=/; Secure; HttpOnly")
+        // A plain cookie for the login host, no leading dot: host-only. With a dot, or for a parent domain: a domain cookie.
+        val plain = hostCookie.copy(name = "c")
+        assertThat(WebScripts.initialCookie(plain, site, isDebug = false)?.second).isEqualTo("c=v; Path=/; Secure; HttpOnly")
+        assertThat(WebScripts.initialCookie(plain.copy(domain = ".www.example.org"), site, isDebug = false)?.second)
+            .isEqualTo("c=v; Domain=www.example.org; Path=/; Secure; HttpOnly")
+        assertThat(WebScripts.initialCookie(plain.copy(domain = "example.org"), site, isDebug = false)?.second)
+            .isEqualTo("c=v; Domain=example.org; Path=/; Secure; HttpOnly")
     }
 
     @Test
