@@ -63,7 +63,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ca.gureet.stonechat.core.StonechatHidden
 import ca.gureet.stonechat.features.messages.actionlook.actionBackdrop
 import ca.gureet.stonechat.features.messages.chatlook.composerHint
 import ca.gureet.stonechat.features.messages.chatlook.subtitle
@@ -176,6 +175,9 @@ fun MessagesView(
     composerEmojiPicker: @Composable (height: Dp) -> Unit,
     modifier: Modifier = Modifier,
     forceJumpToBottomVisibility: Boolean = false,
+    // STONECHAT (M13b Neon audit M13-10): on for Element's own tests and previews. The nodes pass the StonechatHidden values.
+    showLocation: Boolean = true,
+    showPoll: Boolean = true,
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
     val eventContentValidationState = LocalEventContentValidationState.current
@@ -346,6 +348,8 @@ fun MessagesView(
                     ) {
                         MessagesViewContent(
                             state = state,
+                            showLocation = showLocation,
+                            showPoll = showPoll,
                             onContentClick = ::onContentClick,
                             onGalleryItemClick = { event, index ->
                                 val hideKeyboard = onGalleryEventItemClick(
@@ -587,6 +591,8 @@ private fun ReinviteDialog(state: MessagesState) {
 @Composable
 private fun MessagesViewContent(
     state: MessagesState,
+    showLocation: Boolean,
+    showPoll: Boolean,
     onContentClick: (TimelineItem.Event) -> Unit,
     onUserDataClick: (MatrixUser) -> Unit,
     onLinkClick: (Link, Boolean) -> Unit,
@@ -616,9 +622,8 @@ private fun MessagesViewContent(
             onSendLocationClick = onSendLocationClick,
             onCreatePollClick = onCreatePollClick,
             enableTextFormatting = state.enableTextFormatting,
-            // STONECHAT (M13b Neon audit M13-10): the hidden features.
-            showLocation = !StonechatHidden.LOCATION_SHARING,
-            showPoll = !StonechatHidden.POLL_CREATION,
+            showLocation = showLocation,
+            showPoll = showPoll,
         )
 
         if (state.voiceMessageComposerState.showPermissionRationaleDialog) {
