@@ -43,10 +43,10 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
     @Test
     fun `the welcome names the app, and offers no QR sign-in whatever the server allows`() = runAndroidComposeUiTest {
         setScaffold(state = anOnBoardingState(canLoginWithQrCode = true))
-        onNodeWithText(activity!!.getString(StonechatUiR.string.stonechat_welcome_title)).assertExists()
-        onNodeWithText(activity!!.getString(StonechatUiR.string.stonechat_welcome_tagline)).assertExists()
-        onNodeWithText(activity!!.getString(R.string.screen_onboarding_sign_in_with_qr_code)).assertDoesNotExist()
-        onNodeWithText(activity!!.getString(CommonStrings.action_continue)).assertExists()
+        onNodeWithText(string(StonechatUiR.string.stonechat_welcome_title)).assertExists()
+        onNodeWithText(string(StonechatUiR.string.stonechat_welcome_tagline)).assertExists()
+        onNodeWithText(string(R.string.screen_onboarding_sign_in_with_qr_code)).assertDoesNotExist()
+        onNodeWithText(string(CommonStrings.action_continue)).assertExists()
     }
 
     @Test
@@ -63,7 +63,7 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
         setScaffold(
             state = anOnBoardingState(defaultAccountProvider = AccountProvider.Generic("element.io"), eventSink = eventSink),
         )
-        onNodeWithText(activity!!.getString(R.string.screen_onboarding_sign_in_to, "element.io")).performClick()
+        onNodeWithText(string(R.string.screen_onboarding_sign_in_to, "element.io")).performClick()
         eventSink.assertSingle(OnBoardingEvent.OnSignIn(AccountProvider.Generic("element.io")))
     }
 
@@ -75,7 +75,7 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
                 loginModeState = aLoginModeState(loginMode = AsyncData.Loading()),
             ),
         )
-        onNodeWithText(activity!!.getString(R.string.screen_onboarding_sign_in_to, "element.io")).assertDoesNotExist()
+        onNodeWithText(string(R.string.screen_onboarding_sign_in_to, "element.io")).assertDoesNotExist()
     }
 
     @Test
@@ -89,14 +89,14 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
     @Test
     fun `create account is not there when the server does not allow it`() = runAndroidComposeUiTest {
         setScaffold(state = anOnBoardingState(canCreateAccount = false))
-        onNodeWithText(activity!!.getString(R.string.screen_onboarding_sign_up)).assertDoesNotExist()
+        onNodeWithText(string(R.string.screen_onboarding_sign_up)).assertDoesNotExist()
     }
 
     @Test
     fun `the version line is the version, and tapping it emits the version click`() = runAndroidComposeUiTest {
         val eventSink = EventsRecorder<OnBoardingEvent>()
         setScaffold(state = anOnBoardingState(canReportBug = false, version = "1.2.3", eventSink = eventSink))
-        onNodeWithText(activity!!.getString(R.string.screen_onboarding_app_version, "1.2.3")).performClick()
+        onNodeWithText(string(R.string.screen_onboarding_app_version, "1.2.3")).performClick()
         eventSink.assertSingle(OnBoardingEvent.OnVersionClick)
     }
 
@@ -111,15 +111,15 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
     @Test
     fun `the developer settings and the close button are there only when asked for`() = runAndroidComposeUiTest {
         setScaffold(state = anOnBoardingState(showDeveloperSettings = false, showBackButton = false))
-        onNodeWithContentDescription(activity!!.getString(CommonStrings.common_developer_options)).assertDoesNotExist()
-        onNodeWithContentDescription(activity!!.getString(CommonStrings.action_cancel)).assertDoesNotExist()
+        onNodeWithContentDescription(string(CommonStrings.common_developer_options)).assertDoesNotExist()
+        onNodeWithContentDescription(string(CommonStrings.action_cancel)).assertDoesNotExist()
     }
 
     @Test
     fun `the developer settings button calls its callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setScaffold(state = anOnBoardingState(showDeveloperSettings = true), onDeveloperSettingsClick = callback)
-            onNodeWithContentDescription(activity!!.getString(CommonStrings.common_developer_options)).performClick()
+            onNodeWithContentDescription(string(CommonStrings.common_developer_options)).performClick()
         }
     }
 
@@ -127,9 +127,12 @@ class StonechatWelcomeScaffoldTest : RobolectricTestParameter() {
     fun `the close button calls its callback`() = runAndroidComposeUiTest {
         ensureCalledOnce { callback ->
             setScaffold(state = anOnBoardingState(showBackButton = true), onBackClick = callback)
-            onNodeWithContentDescription(activity!!.getString(CommonStrings.action_cancel)).performClick()
+            onNodeWithContentDescription(string(CommonStrings.action_cancel)).performClick()
         }
     }
+
+    // One use of `activity!!` per function: a second one in the same test lambda does not compile (the member is not found).
+    private fun AndroidComposeUiTest<ComponentActivity>.string(id: Int, vararg args: Any): String = activity!!.getString(id, *args)
 
     private fun AndroidComposeUiTest<ComponentActivity>.setScaffold(
         state: OnBoardingState,

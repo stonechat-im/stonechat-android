@@ -142,13 +142,13 @@ class InboxSmallListsTest {
         var loadMore = 0
         val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
         val roomList = FakeDynamicRoomList(summaries = summaries, loadMoreLambda = { loadMore++ })
-        val dataSource = createRequests(FakeRoomListService(createRoomListLambda = { roomList }))
-        dataSource.launchIn(backgroundScope)
+        val list = createList(FakeRoomListService(createRoomListLambda = { roomList }))
+        list.launchIn(backgroundScope, initialFilter = RoomListFilter.Invite)
         runCurrent()
         summaries.value = (1..20).map { invite(it) }
         runCurrent()
         assertThat(loadMore).isEqualTo(1)
-        dataSource.updateFilter(RoomListFilter.Invite)
+        list.updateFilter(RoomListFilter.None)
         summaries.value = (1..20).map { invite(it, name = "Other $it") }
         runCurrent()
         assertThat(loadMore).isEqualTo(2)
@@ -270,6 +270,21 @@ class InboxSmallListsTest {
         bridgeRegistry = bridgeRegistry,
         notificationSettingsService = notificationSettingsService,
         dateTimeObserver = dateTimeObserver,
+    )
+
+    private fun TestScope.createList(roomListService: RoomListService) = InboxSmallList(
+        roomListService = roomListService,
+        pageSize = 20,
+        maxRows = 200,
+        pageAll = true,
+        keep = { true },
+        rowFactory = InboxRowFactory(dateFormatter = FakeDateFormatter(), roomLatestEventFormatter = FakeRoomLatestEventFormatter()),
+        dispatchers = testCoroutineDispatchers(),
+        sessionCoroutineScope = backgroundScope,
+        roomOrigins = FakeRoomOrigins(),
+        bridgeRegistry = FakeBridgeRegistry(),
+        notificationSettingsService = FakeNotificationSettingsService(),
+        dateTimeObserver = FakeDateTimeObserver(),
     )
 
     private fun TestScope.createFavourites(
