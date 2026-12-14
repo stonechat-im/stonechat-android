@@ -1,0 +1,104 @@
+# A01 Fixes for Neon audit A01 (M8a to M11)
+
+Status: in progress
+Date: 2026-12-14
+Branch and pull request: `claude/project-thread-fud5fa`, pull request to follow
+Upstream base: Element X v26.11.1 (`stonechat` at `09f0bd58`, M14)
+
+## Result
+
+Audit A01 (Neon's audit of pull requests #12 to #16, M8a to M11, made at `4d4f00ad`) has 26 findings: 2 high, 14 medium, 9 low, 1 note. M12 to M14 had landed since, so each finding was read again against the code at `09f0bd58`. All 26 still held. This change fixes what could be fixed without a phone or a decision from the owner; the table says which is which.
+
+| Finding | What was done |
+|---|---|
+| A01-1 (high) | Fixed. The inbox no longer logs a room ID: the failed-action log has the action and the exception's class, `roomNotFound` has no ID in its message, the "already loading a room" warning has none. `SelectNewOwnersWhenLeavingRoom` goes back instead of throwing when the room is gone. Element's `HomeFlowNode`, which is not used, keeps its own `error(...)`. |
+| A01-2 (high) | Fixed in the flows, not run. `02_firstrun` requires "Choose your networks" on the first attempt (the runner passes `SMOKE_FIRSTRUN_RETRY=0`; only the retry after an ANR, `=1`, accepts the inbox alone) and requires one of the two buttons, with no optional taps. |
+| A01-3 | Fixed. A list that is a whole number of pages asks for the next page once for that size, not on every update (`shouldLoadMore`). |
+| A01-4 | Fixed. The Requests list, the favourites grid and the search results rebuild their rows on a notification settings change (500 ms debounce, as the main list) and when the date or time zone changes. |
+| A01-5 | Fixed. The favourites' rooms are asked for in the same `RoomOrigins.resolve` call as the visible rooms (each call replaces the queue of the one before, so a separate call would have been dropped). |
+| A01-6 | Fixed. A list that has no chat to show and no request for one second is the empty inbox, so an account with only a bridge's hidden space and bot room gets the "No chats yet" screen; with pending requests the list stays, so the Requests row stays reachable. |
+| A01-7 | Fixed. The sheet keeps the last row it was built from when the chat leaves every loaded list, and the favourite switch follows the tap. |
+| A01-8 | Fixed. An empty list from before the query's filter is "loading" until the list answers (at most 1.5 s), so "No chats match" no longer flashes. |
+| A01-9 | Fixed. "Mark as read" returns the unread flag's failure too. |
+| A01-10 | Partly. The swipe state is no longer saved, so a row that comes back from a scroll or a recreation starts settled and cannot run its action again. Whether a short quick flick passes the velocity threshold is not changed: it needs a phone. |
+| A01-11 | Fixed. The picker opens first and is marked after; the mark is kept in memory too, so a failed write shows it once more after a restart, not at every return. |
+| A01-12 | Fixed. With known networks and a server that could not be asked, the picker says so, with "Try again"; a spinner shows while the server is asked. |
+| A01-13 | Fixed. The two Element onboarding tests that click the QR button use `isAddingAccount = true` (the state in which Element's page is still drawn); new tests cover the welcome screen; CI runs both. |
+| A01-14 | Fixed. Only the normal mode takes the network hint (an edit and a reply keep "Message"); the placeholder is a key of the rich editor's `remember`. |
+| A01-15 | Fixed. The sheet's scrim follows the theme: graphite at 45% and 72% in dark, the light mockup's ink at 28% and 34% in light. |
+| A01-16 | Fixed. The summary's accessibility description is the "Sent on" line. |
+| A01-17 | Not changed: needs the Director's decision (see below). |
+| A01-18 | Fixed. The space invite preview is a space. |
+| A01-19 | Partly. Requests row and the pill grow with text; the avatar button is 48 dp; the favourites' names are cut to a safe length; rows and favourites say what a long press does. Not changed: the favourites grid's four fixed 76 dp cells still need 320 dp. |
+| A01-20 | Fixed. The search text is not saved across a restart. |
+| A01-21 | Fixed. The results keep clear of the keyboard, and its search key closes it. |
+| A01-22 | Fixed. The welcome screen and the empty inbox scroll; the version line is a 48 dp target; the pill button grows with its text; picker tiles that cannot be used say "Not available", and a login problem is told from signed out. |
+| A01-23 | Partly. The network name is made safe where the label is made (new lines, direction overrides and control characters removed, 64 characters). Not changed: `Whoami.networkName` at its source (`ProvisioningMappers.kt`, which pull request #21 edits), and the top bar at large font sizes (needs a phone). The comment in `MessagesViewTopBar` now says what the code does. |
+| A01-24 | Partly. No animation without a blur to animate; the pinned messages list gets the stronger tint (`blurBehind`). The thread view keeps the blur, tint and "Sent on" line: see Decisions. |
+| A01-25 | Partly. `01_signin` checks the name and tagline; `08_requests` the list; `09_search` a query with no match; `10_row_actions` the muted row is the chat's own; `setup_smoke.py` fails when a fragment or an invitee chat is missing; CI runs and reports the messages, composer and login tests. Not changed: see Decisions. |
+| A01-26 | Fixed in the notes: M09, M10 and M11 logs and the ledger. |
+
+## How it was verified
+
+Nothing has run yet. This section is filled in from the pull request's checks.
+
+Not verified: a phone; any of the smoke flows' changes (they run only in the pull request's smoke job).
+
+## Changes
+
+New code, all in Stonechat's own modules, under `ca.gureet.stonechat`:
+
+- `features/inbox/impl`: `InboxDataSource.updateFavouriteRooms`, `shouldLoadMore`, `EMPTY_INBOX_CONFIRM_MS` and `SEARCH_RESULTS_WAIT_MS`; `InboxSmallList`, the Requests, favourites and search data sources and the search presenter take `NotificationSettingsService` and `DateTimeObserver`; the presenter, flow node, `InboxRoomActions`, `SwipeToReadRow`, `RequestsRow`, `FavouritesGrid`, `InboxRows`, `InboxTopBar`, `InboxSearchView`, `InboxView` (the empty screen scrolls), the preview providers; strings `stonechat_inbox_long_click_label`.
+- `features/networks/impl`: `FirstRunStore`, the picker (state, presenter, view, preview provider; strings for the stale notice, the checking spinner and the tile labels).
+- `libraries/stonechatui`: `StonechatWelcomeView` (scrolls, 48 dp version line), `StonechatPillButton` (minimum height).
+- `features/messages/impl`: `ActionLook.kt` (theme-aware scrim, `blurBehind`), `ChatNetworkLabel.kt` (`cleanNetworkName`), the previews.
+- New tests: `InboxPresenterTest`, `InboxRoomActionsTest`, `InboxSmallListsTest`, `InboxSearchPresenterTest`, `FirstRunStoreTest`, `PickNetworksPresenterTest`, `PickerTilesTest`, `ActionLookTest`, `ChatNetworkLabelTest`, and `StonechatWelcomeScaffoldTest` (new file in `features/login/impl`).
+- Smoke: flows `01`, `02`, `08`, `09`, `10`, `setup_smoke.py`, `run_on_emulator.sh`, the README.
+- CI: a step for the login, composer and messages tests the audit named; the summary and upload lists gain `features/login`, `libraries/textcomposer` and `features/messages`.
+
+Element files edited (each marked `STONECHAT:` in the code, listed in the ledger in `UPSTREAM.md`):
+
+- `features/login/impl/src/test/.../OnboardingViewTest.kt`: `isAddingAccount = true` in two tests.
+- `libraries/textcomposer/impl/src/main/.../TextComposer.kt`: the placeholder is for the normal mode only, and a key.
+- `features/messages/impl/src/main/.../actionlist/ActionListView.kt`: `blurBehind`, the scrim call, the summary's accessibility description.
+- `features/messages/impl/src/main/.../MessagesView.kt`: one line, `blurBehind = true`.
+- `features/messages/impl/src/main/.../topbars/MessagesViewTopBar.kt`: a comment.
+
+## Decisions
+
+- The base is `stonechat` (the repository has no `main`). No finding exists only on the M15 branch. Pull request #21 (M15) and #22 (the M13 and M14 audit fixes) are open, so edits to files they also edit were kept in other places: the ledger rows are amended in place, not appended, and the notes at the end of `UPSTREAM.md` were not edited. Whoever merges second gets, at worst, a trivial conflict in `BUILD_LOG.md`.
+- A01-6: the empty inbox is also shown for a list that stays without a chat for a second, because the server's room count includes the bridge's hidden rooms. A second is a guess: long enough for a first page and a filter, short enough that a new user is not left with a blank screen. Pending requests keep the list, as the audit asked.
+- A01-24, thread view: a thread opens in the same `MessagesView`, in a chat on the same network, so it keeps the blur, the tint and the "Sent on" line. The M11 brief listed the thread view's actions as out of scope, meaning not restyled; hiding the network there would make the same sheet differ between the chat and its thread. Say so if the brief meant the opposite: it is two conditions.
+- A01-23: the name is cleaned in Stonechat's own function, because `cleanBridgeText` is internal to `features/networks`. Where `Whoami.networkName` is read, it is a separate change in a file pull request #21 edits.
+- A01-25, not done: `03_home` still finds the favourite chat by name only (the grid and the list cannot be told apart without a selector Maestro is known to support); `05_invitee_auto_join` still treats a caught Requests row as optional, since the app accepts the invite by itself and the row can be gone before the flow looks; Element's own screenshot baselines are not run, because Stonechat's CI only renders previews.
+- A01-17 not changed, see below.
+- A01-10: the swipe state is made non-saveable by clearing `LocalSaveableStateRegistry` around `rememberSwipeToDismissBoxState`, because the state's saver is internal to Material.
+- Previews of this change are not published: the `publish-previews` job runs only for branches named `m/NN-slug`, and this branch is not.
+
+## Problems and open questions for the Director
+
+1. A01-17: Element's strip "Offline" (`ConnectivityIndicatorContainer` in `LoggedInFlowNode`) and the inbox's "Waiting for network" card show together when the phone is offline. Keeping the strip means dropping `InboxBanner.OFFLINE` (Stonechat files only); keeping the card means editing `LoggedInFlowNode` to hide the strip on the inbox. The card was briefed in M8a, so nothing was removed. Which one?
+2. `Whoami.networkName` is shown as the bridge sends it in the tree-derived badge (`ProvisioningMappers.kt`). The chat screen now cleans it; the inbox's chips and badges do not. Clean it at the source after pull request #21 merges?
+3. The favourites grid is four fixed 76 dp cells and needs 320 dp. A narrower window (split screen) overflows. Wrap to two rows, or let the cells share the width?
+4. Element's `MessagesViewTest` and the other Element tests of edited files that the audit named are run in CI only as far as the new step lists them. If one fails for a reason unrelated to this change, the step's filter is narrowed and the test is named under Problems below.
+
+## For the next hand test
+
+On a phone, in this order:
+
+1. Sign out and in as a new account: the welcome screen says Stonechat, scrolls at the largest font size, and "Choose your networks" opens once.
+2. Turn the phone offline and open the picker from the empty inbox after one visit: the tiles show with a line "Couldn't refresh your networks" and "Try again".
+3. In the inbox, swipe a chat a short, quick way: does it mark read? (A01-10, the flick.)
+4. Long press a favourite in the grid, switch Favourite off: the sheet keeps its title and items.
+5. Search: type, then a string nothing matches. "No chats match" shows after a moment, not before. The keyboard's search key closes the keyboard.
+6. Light theme: long press a message; the tint is light, not grey graphite.
+7. Largest font size: the top pill, Requests row and chat title are not clipped.
+
+## Handoff
+
+1. Audit A01 is answered by this change; the table in Result says what each finding got. Nothing in it was run on a phone.
+2. `InboxDataSource.updateFavouriteRooms` and `visibleRoomIds` share one `RoomOrigins.resolve` call: anything new that wants origins resolved must go through them, because each `resolve` call replaces the queue.
+3. `EMPTY_INBOX_CONFIRM_MS` (1 s) decides when an account with nothing visible is empty.
+4. `02_firstrun` now fails when the first-run picker does not open on the first attempt. If the app is changed to show it later or not at all, change the flow with it.
+5. `actionScrimColor(blurBehind)` is the one place for the sheet's tint; callers that do not blur their list leave `blurBehind` false.
+6. Open questions 1 to 3 above are the owner's or the Director's.
