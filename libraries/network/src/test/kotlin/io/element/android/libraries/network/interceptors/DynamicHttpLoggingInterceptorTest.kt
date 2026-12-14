@@ -55,14 +55,15 @@ class DynamicHttpLoggingInterceptorTest {
             appPreferencesStore = InMemoryAppPreferencesStore(logLevel = logLevel),
             loggingInterceptor = HttpLoggingInterceptor(FormattedJsonHttpLogger(HttpLoggingInterceptor.Level.BODY)),
         )
-        // The end of the chain answers at once, with the secret in the answer too.
+        // The end of the chain answers at once. The answer of a push gateway request holds a secret too.
         val server = Interceptor { chain ->
+            val answer = if (chain.request().url.encodedPath.endsWith("/_matrix/push/v1/notify")) ANSWER_SECRET else ORDINARY_ANSWER
             Response.Builder()
                 .request(chain.request())
                 .protocol(Protocol.HTTP_1_1)
                 .code(200)
                 .message("OK")
-                .body("answer $ANSWER_SECRET".toResponseBody("text/plain".toMediaType()))
+                .body("answer $answer".toResponseBody("text/plain".toMediaType()))
                 .build()
         }
         return OkHttpClient.Builder().addInterceptor(interceptor).addInterceptor(server).build()
@@ -79,7 +80,7 @@ class DynamicHttpLoggingInterceptorTest {
     fun `an ordinary request logs its body and its answer at debug level`() {
         client(LogLevel.DEBUG).post("https://example.org/_matrix/client/v3/sync", "request $REQUEST_SECRET")
         assertThat(logText()).contains(REQUEST_SECRET)
-        assertThat(logText()).contains(ANSWER_SECRET)
+        assertThat(logText()).contains(ORDINARY_ANSWER)
     }
 
     @Test
@@ -94,6 +95,8 @@ class DynamicHttpLoggingInterceptorTest {
     fun `a request with a binary body logs headers only`() {
         val request = Request.Builder()
             .url("https://example.org/upload")
+            // Element reads the header, not the body's own type, as the sign of a binary body.
+            .header("Content-Type", "application/octet-stream")
             .post("request $REQUEST_SECRET".toRequestBody("application/octet-stream".toMediaType()))
             .build()
         client(LogLevel.DEBUG).newCall(request).execute().use { it.body.string() }
@@ -130,6 +133,7 @@ class DynamicHttpLoggingInterceptorTest {
     private companion object {
         const val REQUEST_SECRET = "topic-of-the-request"
         const val ANSWER_SECRET = "topic-of-the-answer"
+        const val ORDINARY_ANSWER = "ordinary-answer"
         const val REQUESTS = 200
     }
 }

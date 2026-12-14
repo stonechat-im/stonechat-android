@@ -88,6 +88,8 @@ internal fun AttachmentsBottomSheet(
                 enableTextFormatting = enableTextFormatting,
                 onSendLocationClick = onSendLocationClick,
                 onCreatePollClick = onCreatePollClick,
+                showLocation = showLocation,
+                showPoll = showPoll,
             )
         }
     }
@@ -99,6 +101,8 @@ private fun AttachmentSourcePickerMenu(
     onSendLocationClick: () -> Unit,
     onCreatePollClick: () -> Unit,
     enableTextFormatting: Boolean,
+    showLocation: Boolean,
+    showPoll: Boolean,
 ) {
     Column(
         modifier = Modifier

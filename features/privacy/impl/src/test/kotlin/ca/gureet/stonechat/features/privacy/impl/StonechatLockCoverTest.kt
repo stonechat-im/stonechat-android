@@ -66,7 +66,7 @@ class StonechatLockCoverTest : RobolectricTest() {
     }
 
     @Test
-    fun `the screen is there again once the cover is lifted`() = runAndroidComposeUiTest {
+    fun `the screen is there again once the cover is lifted`() = runAndroidComposeUiTest<ComponentActivity> {
         var covered by mutableStateOf(true)
         setContent {
             StonechatLockGuardBox(covered = covered) {
