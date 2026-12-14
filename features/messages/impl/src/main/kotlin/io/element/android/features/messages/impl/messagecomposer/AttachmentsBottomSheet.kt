@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import ca.gureet.stonechat.core.StonechatHidden
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
 import io.element.android.libraries.androidutils.ui.hideKeyboard
@@ -47,6 +46,9 @@ internal fun AttachmentsBottomSheet(
     onCreatePollClick: () -> Unit,
     enableTextFormatting: Boolean,
     modifier: Modifier = Modifier,
+    // STONECHAT (M13b Neon audit M13-10): on for Element's own callers and tests. MessagesView passes the StonechatHidden values.
+    showLocation: Boolean = true,
+    showPoll: Boolean = true,
 ) {
     val localView = LocalView.current
     var isVisible by rememberSaveable { mutableStateOf(state.showAttachmentSourcePicker) }
@@ -124,8 +126,8 @@ private fun AttachmentSourcePickerMenu(
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Attachment())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_files)) },
         )
-        // STONECHAT (M13b): location sharing is hidden (StonechatHidden.LOCATION_SHARING).
-        if (state.canShareLocation && !StonechatHidden.LOCATION_SHARING) {
+        // STONECHAT (M13b): location sharing is hidden (StonechatHidden.LOCATION_SHARING, passed in by MessagesView).
+        if (state.canShareLocation && showLocation) {
             ListItem(
                 modifier = Modifier.clickable {
                     state.eventSink(MessageComposerEvent.PickAttachmentSource.Location)
@@ -135,8 +137,8 @@ private fun AttachmentSourcePickerMenu(
                 content = { Text(stringResource(R.string.screen_room_attachment_source_location)) },
             )
         }
-        // STONECHAT (M13b): creating a poll is hidden (StonechatHidden.POLL_CREATION).
-        if (!StonechatHidden.POLL_CREATION) ListItem(
+        // STONECHAT (M13b): creating a poll is hidden (StonechatHidden.POLL_CREATION, passed in by MessagesView).
+        if (showPoll) ListItem(
             modifier = Modifier.clickable {
                 state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
                 onCreatePollClick()

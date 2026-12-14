@@ -16,6 +16,7 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.lockscreen.test.FakeLockScreenService
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -148,7 +149,8 @@ class PrivacyPresenterTest {
 
     @Test
     fun `audit S4 - with a PIN, hiding in recent apps is on and cannot be switched off`() = runTest {
-        val settings = FakePrivacySettings(hideInRecents = false)
+        // Neon audit M13-11: the stored value starts on, so a switch that was let through would turn it off, and the test says so.
+        val settings = FakePrivacySettings(hideInRecents = true)
         val lockScreenService = FakeLockScreenService().apply { setIsPinSetup(true) }
         val presenter = PrivacyPresenter(aParams(), PassingPinGate(), settings, lockScreenService)
         presenter.test {
@@ -156,8 +158,9 @@ class PrivacyPresenterTest {
             assertThat(state.hideInRecents).isTrue()
             assertThat(state.isHideInRecentsForced).isTrue()
             state.eventSink(PrivacyEvent.SetHideInRecents(false))
+            runCurrent()
             cancelAndIgnoreRemainingEvents()
-            assertThat(settings.hideInRecents.value).isFalse()
+            assertThat(settings.hideInRecents.value).isTrue()
             assertThat(isHiddenInRecents(switchOn = false, isPinSet = true)).isTrue()
             assertThat(isHiddenInRecents(switchOn = false, isPinSet = false)).isFalse()
         }

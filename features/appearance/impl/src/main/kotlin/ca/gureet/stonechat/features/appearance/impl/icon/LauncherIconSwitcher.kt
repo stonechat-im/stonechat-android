@@ -42,11 +42,14 @@ class LauncherIconSwitcher(private val components: LauncherComponents) {
         }
     }.onFailure { Timber.w(it, "Could not switch the launcher icon to $icon") }
 
-    /** Called at every start with the stored setting: sets the aliases again if they do not match it. Returns true if anything changed. */
+    /**
+     * Called at every start with the stored setting: sets the aliases again if they do not match it. Returns true if they were
+     * changed to match; false when they already matched, or when the change failed (Neon audit M13-15: no "set again" for a
+     * switch that did not happen).
+     */
     fun ensureMatches(setting: LauncherIcon): Boolean {
         if (enabledIcons() == setOf(setting)) return false
-        apply(setting)
-        return true
+        return apply(setting).isSuccess
     }
 }
 

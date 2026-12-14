@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import ca.gureet.stonechat.core.StonechatHidden
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.startchat.api.ConfirmingStartDmWithMatrixUser
@@ -64,6 +63,10 @@ fun StartChatView(
     onJoinByAddressClick: () -> Unit,
     onRoomDirectorySearchClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // STONECHAT (M13b Neon audit M13-10): on for Element's own callers and tests, which do not know the hidden features. StartChatNode
+    // passes the StonechatHidden values.
+    showCreateRoom: Boolean = true,
+    showRoomDirectory: Boolean = true,
 ) {
     val coroutineScope = rememberCoroutineScope()
 
@@ -103,6 +106,8 @@ fun StartChatView(
             if (!state.userListState.isSearchActive) {
                 CreateRoomActionButtonsList(
                     state = state,
+                    showCreateRoom = showCreateRoom,
+                    showRoomDirectory = showRoomDirectory,
                     onNewRoomClick = onNewRoomClick,
                     onInvitePeopleClick = onInviteFriendsClick,
                     onJoinByAddressClick = onJoinByAddressClick,
@@ -164,6 +169,8 @@ private fun CreateRoomRootViewTopBar(
 @Composable
 private fun CreateRoomActionButtonsList(
     state: StartChatState,
+    showCreateRoom: Boolean,
+    showRoomDirectory: Boolean,
     onNewRoomClick: () -> Unit,
     onInvitePeopleClick: () -> Unit,
     onJoinByAddressClick: () -> Unit,
@@ -173,16 +180,16 @@ private fun CreateRoomActionButtonsList(
     LazyColumn(
         contentPadding = lazyColumnContentPadding,
     ) {
-        // STONECHAT (M13b): "Create room" is hidden (StonechatHidden.CREATE_ROOM).
-        if (!StonechatHidden.CREATE_ROOM) item {
+        // STONECHAT (M13b): "Create room" is hidden (StonechatHidden.CREATE_ROOM, passed in by StartChatNode).
+        if (showCreateRoom) item {
             CreateRoomActionButton(
                 iconRes = CompoundDrawables.ic_compound_plus,
                 text = stringResource(id = R.string.screen_create_room_action_create_room),
                 onClick = onNewRoomClick,
             )
         }
-        // STONECHAT (M13b): the room directory is hidden (StonechatHidden.ROOM_DIRECTORY).
-        if (!StonechatHidden.ROOM_DIRECTORY) item {
+        // STONECHAT (M13b): the room directory is hidden (StonechatHidden.ROOM_DIRECTORY, passed in by StartChatNode).
+        if (showRoomDirectory) item {
             CreateRoomActionButton(
                 iconRes = CompoundDrawables.ic_compound_list_bulleted,
                 text = stringResource(id = R.string.screen_room_directory_search_title),

@@ -10,7 +10,10 @@
     <application>
         <activity
             android:name="io.element.android.features.lockscreen.impl.unlock.activity.PinUnlockActivity"
-            android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"/>
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"
+            android:launchMode="singleTop"/>
+        <!-- STONECHAT (M13b Neon audit M13-6): singleTop, so a second start finds the screen that is showing; smallestScreenSize, so
+             split-screen does not recreate it. -->
     </application>
 
 </manifest>

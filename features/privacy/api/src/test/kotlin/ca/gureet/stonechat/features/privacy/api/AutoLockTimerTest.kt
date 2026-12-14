@@ -10,6 +10,7 @@ package ca.gureet.stonechat.features.privacy.api
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.time.Duration
@@ -185,5 +186,88 @@ class AutoLockTimerTest {
         timer.onAppBackgrounded(leftAt)
         clock.now += 1.hours
         assertThat(timer.shouldLockOnReturn(leftAt + 30.seconds)).isFalse()
+    }
+
+    // Neon audit M13-1: the lock decision on return is made inside onStart, from what is in memory.
+    @Test
+    fun `coming back after the setting's time locks at once, on the same call`() = runTest {
+        val clock = Clock()
+        val timer = AutoLockTimer(Settings(AutoLock.Minutes2), clock, backgroundScope)
+        runCurrent()
+        var locks = 0
+        timer.setLockNowListener { locks++ }
+        timer.onActivityStarted()
+        timer.onActivityStopped(isChangingConfigurations = false)
+        clock.now += 3.minutes
+        timer.onActivityStarted()
+        assertThat(locks).isEqualTo(1)
+    }
+
+    @Test
+    fun `coming back sooner than the setting's time, or right after a config change, does not lock`() = runTest {
+        val clock = Clock()
+        val timer = AutoLockTimer(Settings(AutoLock.Minutes2), clock, backgroundScope)
+        runCurrent()
+        var locks = 0
+        timer.setLockNowListener { locks++ }
+        timer.onActivityStarted()
+        timer.onActivityStopped(isChangingConfigurations = false)
+        clock.now += 1.minutes
+        timer.onActivityStarted()
+        assertThat(locks).isEqualTo(0)
+        // A rotation stops and starts the activity; it is not an absence.
+        timer.onActivityStopped(isChangingConfigurations = true)
+        clock.now += 10.minutes
+        timer.onActivityStarted()
+        assertThat(locks).isEqualTo(0)
+    }
+
+    @Test
+    fun `with Immediately any return locks at once`() = runTest {
+        val clock = Clock()
+        val timer = AutoLockTimer(Settings(AutoLock.Immediately), clock, backgroundScope)
+        runCurrent()
+        var locks = 0
+        timer.setLockNowListener { locks++ }
+        timer.onActivityStarted()
+        timer.onActivityStopped(isChangingConfigurations = false)
+        timer.onActivityStarted()
+        assertThat(locks).isEqualTo(1)
+    }
+
+    @Test
+    fun `the first start of the process does not lock on its own, and nor does a return with no setting known yet`() = runTest {
+        val clock = Clock()
+        val withScope = AutoLockTimer(Settings(AutoLock.Immediately), clock, backgroundScope)
+        runCurrent()
+        var locks = 0
+        withScope.setLockNowListener { locks++ }
+        withScope.onActivityStarted()
+        assertThat(locks).isEqualTo(0)
+
+        // No scope, so no setting in memory: the event decides, as before.
+        val withoutScope = AutoLockTimer(Settings(AutoLock.Immediately), clock)
+        withoutScope.setLockNowListener { locks++ }
+        withoutScope.onActivityStarted()
+        withoutScope.onActivityStopped(isChangingConfigurations = false)
+        withoutScope.onActivityStarted()
+        assertThat(locks).isEqualTo(0)
+    }
+
+    @Test
+    fun `a setting changed while the app is open is the one the return uses`() = runTest {
+        val clock = Clock()
+        val settings = Settings(AutoLock.Hour1)
+        val timer = AutoLockTimer(settings, clock, backgroundScope)
+        runCurrent()
+        settings.setAutoLock(AutoLock.Minutes2)
+        runCurrent()
+        var locks = 0
+        timer.setLockNowListener { locks++ }
+        timer.onActivityStarted()
+        timer.onActivityStopped(isChangingConfigurations = false)
+        clock.now += 3.minutes
+        timer.onActivityStarted()
+        assertThat(locks).isEqualTo(1)
     }
 }
