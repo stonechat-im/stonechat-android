@@ -89,6 +89,10 @@ jobs:
         run: |
           ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --stacktrace --no-configuration-cache
           ./gradlew :features:startchat:impl:testDebugUnitTest --tests '*StartChatViewTest*' --stacktrace --no-configuration-cache
+      # Neon audit M13-7: the no-op call entry point that replaces Element's (Element's DefaultElementCallEntryPointTest still builds its own).
+      - name: Unit tests of the hidden calls (call module)
+        if: ${{ !cancelled() }}
+        run: ./gradlew :features:call:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*DefaultElementCallEntryPointTest*' --stacktrace --no-configuration-cache
       # M4: the one Element test whose constructor call changed (PreferencesFlowNode gained the Networks entry point).
       - name: Unit test of the edited Element preferences module
         if: ${{ !cancelled() }}

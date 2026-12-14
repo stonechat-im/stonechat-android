@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import ca.gureet.stonechat.core.StonechatHidden
+import ca.gureet.stonechat.features.messages.calls.LocalStonechatCallsHidden
 import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -290,6 +291,8 @@ class ThreadedMessagesNode(
         val canUseOverlay = !isTalkbackActive() && !hasExternalKeyboard()
         CompositionLocalProvider(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
+            // STONECHAT (M13b Neon audit M13-7): the timeline's Join button.
+            LocalStonechatCallsHidden provides StonechatHidden.ELEMENT_CALL,
         ) {
             // Only display the actual UI and lifecycle logic if the presenter is loaded
             presenter?.present()?.let { state ->

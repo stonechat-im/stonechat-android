@@ -16,6 +16,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
+import io.element.android.libraries.sessionstorage.api.observer.SessionListener
+import io.element.android.libraries.sessionstorage.api.observer.SessionObserver
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -26,13 +28,25 @@ private val autoLockKey = stringPreferencesKey("auto_lock")
 /**
  * M13b: the Privacy and security settings, in a DataStore made through Element's factory (file `stonechat_privacy`).
  * One instance for the app: a DataStore file must have one owner.
+ *
+ * Neon audit M13-14: when the last session is deleted (signing out, or the sign-out after three wrong PINs, which also deletes the
+ * PIN), the two settings go back to their defaults, so the next sign-in on the phone does not inherit them.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class PrivacySettingsStore(
     preferenceDataStoreFactory: PreferenceDataStoreFactory,
+    sessionObserver: SessionObserver,
 ) : PrivacySettings {
     private val store = preferenceDataStoreFactory.create("stonechat_privacy")
+
+    init {
+        sessionObserver.addListener(object : SessionListener {
+            override suspend fun onSessionDeleted(userId: String, wasLastSession: Boolean) {
+                if (wasLastSession) resetToDefaults()
+            }
+        })
+    }
 
     override val hideInRecents: Flow<Boolean> = store.data
         .map { prefs -> prefs[hideInRecentsKey] ?: DEFAULT_HIDE_IN_RECENTS }
@@ -48,6 +62,14 @@ class PrivacySettingsStore(
 
     override suspend fun setAutoLock(autoLock: AutoLock) {
         store.edit { it[autoLockKey] = autoLock.name }
+    }
+
+    /** Removes the two stored values: both settings read as their defaults again. */
+    suspend fun resetToDefaults() {
+        store.edit {
+            it.remove(hideInRecentsKey)
+            it.remove(autoLockKey)
+        }
     }
 
     companion object {
