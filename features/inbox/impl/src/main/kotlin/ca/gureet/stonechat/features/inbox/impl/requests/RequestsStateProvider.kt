@@ -35,5 +35,5 @@ internal fun aRequestsState(rows: ImmutableList<InboxRow>?) = RequestsState(
 internal fun previewInvites(): ImmutableList<InboxRow> = persistentListOf(
     anInboxRow(id = 31, name = "Charlie", kind = InboxRowKind.INVITE, isDm = true, inviter = "Charlie"),
     anInboxRow(id = 32, name = "Running group", kind = InboxRowKind.INVITE, inviter = "Dana"),
-    anInboxRow(id = 33, name = "Neighbourhood space", kind = InboxRowKind.INVITE, inviter = "Jo"),
+    anInboxRow(id = 33, name = "Neighbourhood space", kind = InboxRowKind.INVITE, inviter = "Jo", isSpace = true),
 )

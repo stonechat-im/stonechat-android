@@ -12,10 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,7 +65,8 @@ internal fun InboxTopBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
+                // Audit A01-19: at least a touch target high, and taller when the text is (a fixed height clipped it).
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onSearchClick)
                 .semantics { role = Role.Button }
@@ -103,7 +103,7 @@ internal fun InboxPill(
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(ElementTheme.colors.bgSubtleSecondary)
             .padding(end = 2.dp),
@@ -131,7 +131,7 @@ private fun AvatarButton(
     Box(
         modifier = Modifier
             .testTag(TestTags.homeScreenSettings)
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
