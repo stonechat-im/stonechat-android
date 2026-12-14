@@ -40,6 +40,7 @@ private fun status(
     readings: PushReadings = readings(),
     failure: RegistrationFailureKind? = null,
     onlyOwnGateway: Boolean = false,
+    deviceNotificationsEnabled: Boolean = true,
 ) = PushStatusCalculator.calculate(
     PushStatusInputs(
         verified = verified,
@@ -47,6 +48,7 @@ private fun status(
         readings = readings,
         lastRegistrationFailure = failure,
         onlyOwnGateway = onlyOwnGateway,
+        deviceNotificationsEnabled = deviceNotificationsEnabled,
     )
 )
 
@@ -190,5 +192,39 @@ class PushStatusCalculatorTest {
         assertThat(PushStatusCalculator.banner(PushStatus.Problem(PushProblem.HomeserverRejected), verified = true, notNow = false)).isNull()
         assertThat(PushStatusCalculator.banner(PushStatus.Active("ntfy", own), verified = true, notNow = false)).isNull()
         assertThat(PushStatusCalculator.banner(PushStatus.Registering, verified = true, notNow = false)).isNull()
+    }
+
+    // Neon audit M14-2.
+    @Test
+    fun `notifications turned off for the device are a problem, never active, and have no banner`() {
+        val paused = status(deviceNotificationsEnabled = false)
+        assertThat(paused).isEqualTo(PushStatus.Problem(PushProblem.NotificationsPaused))
+        assertThat(PushStatusCalculator.banner(paused, verified = true, notNow = false)).isNull()
+        // Element removed the pusher, so nothing is stored either; the status is the same, not "not set up".
+        assertThat(
+            status(readings = readings(stored = null, hasEndpoint = false, gateway = null), deviceNotificationsEnabled = false)
+        ).isEqualTo(PushStatus.Problem(PushProblem.NotificationsPaused))
+    }
+
+    @Test
+    fun `a registration running, or a session not verified, comes before the paused notifications`() {
+        assertThat(status(registering = true, deviceNotificationsEnabled = false)).isEqualTo(PushStatus.Registering)
+        assertThat(status(verified = false, deviceNotificationsEnabled = false)).isEqualTo(PushStatus.Problem(PushProblem.NotVerified))
+    }
+
+    // Neon audit M14-7.
+    @Test
+    fun `a not verified failure recorded before the session was verified is not shown once it is`() {
+        assertThat(status(verified = true, failure = RegistrationFailureKind.NotVerified, readings = readings(hasEndpoint = false, gateway = null)))
+            .isEqualTo(PushStatus.Registering)
+    }
+
+    // Neon audit M14-4.
+    @Test
+    fun `a stored distributor that is not installed is removed, one that is installed or none is not`() {
+        assertThat(PushStatusCalculator.distributorRemoved(readings(installed = emptyList()))).isTrue()
+        assertThat(PushStatusCalculator.distributorRemoved(readings(installed = listOf(other)))).isTrue()
+        assertThat(PushStatusCalculator.distributorRemoved(readings())).isFalse()
+        assertThat(PushStatusCalculator.distributorRemoved(readings(stored = null, hasEndpoint = false, gateway = null))).isFalse()
     }
 }

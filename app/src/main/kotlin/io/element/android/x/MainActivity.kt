@@ -26,7 +26,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import ca.gureet.stonechat.features.privacy.impl.StonechatLockCover
+import ca.gureet.stonechat.features.privacy.impl.PrivacyBindings
+import ca.gureet.stonechat.features.privacy.impl.StonechatLockGuard
 import ca.gureet.stonechat.features.privacy.impl.installStonechatPrivacy
 import com.bumble.appyx.core.integrationpoint.NodeActivity
 import com.bumble.appyx.core.plugin.NodeReadyObserver
@@ -43,6 +44,7 @@ import io.element.android.libraries.designsystem.utils.snackbar.LocalSnackbarDis
 import io.element.android.services.analytics.compose.LocalAnalyticsService
 import io.element.android.x.di.AppBindings
 import io.element.android.x.intent.SafeUriHandler
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -97,16 +99,18 @@ class MainActivity : NodeActivity() {
                         .fillMaxSize()
                         .background(ElementTheme.colors.bgCanvasDefault),
                 ) {
-                    if (migrationState.migrationAction.isSuccess()) {
-                        MainNodeHost()
-                    } else {
-                        appBindings.migrationEntryPoint().Render(
-                            state = migrationState,
-                            modifier = Modifier,
-                        )
+                    // STONECHAT (M13b audit S1, Neon audit M13-2 and M13-4): while locked, and until the start-up lock check has decided, an
+                    // opaque cover hides the app and takes its touches; the app under it has no semantics and no focus.
+                    StonechatLockGuard(appBindings.lockScreenService()) {
+                        if (migrationState.migrationAction.isSuccess()) {
+                            MainNodeHost()
+                        } else {
+                            appBindings.migrationEntryPoint().Render(
+                                state = migrationState,
+                                modifier = Modifier,
+                            )
+                        }
                     }
-                    // STONECHAT (M13b audit S1): while locked, an opaque cover hides the last screen and takes its touches until the unlock screen shows.
-                    StonechatLockCover(appBindings.lockScreenService())
                 }
             }
         }
@@ -124,7 +128,8 @@ class MainActivity : NodeActivity() {
                         override fun init(node: MainNode) {
                             Timber.tag(loggerTag.value).d("onMainNodeInit")
                             mainNode = node
-                            mainNode.handleIntent(intent)
+                            // STONECHAT (M13b Neon audit M13-5): not before the app is unlocked.
+                            deliverIntent(intent)
                         }
                     },
                 ),
@@ -140,10 +145,27 @@ class MainActivity : NodeActivity() {
         // STONECHAT (M13b): Element's handleSecureFlag is replaced by the "Hide content in recent apps" switch (installStonechatPrivacy in onCreate).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                lockScreenService.lockState.collect { state ->
-                    if (state == LockScreenLockState.Locked) {
-                        startActivity(lockScreenEntryPoint.pinUnlockIntent(this@MainActivity))
+                launch {
+                    lockScreenService.lockState.collect { state ->
+                        if (state == LockScreenLockState.Locked) {
+                            startActivity(lockScreenEntryPoint.pinUnlockIntent(this@MainActivity))
+                        }
                     }
+                }
+                // STONECHAT (M13b Neon audit M13-5): an intent that came while the app was locked is handled once it is unlocked.
+                launch {
+                    lockScreenService.lockState
+                        .combine(bindings<PrivacyBindings>().stonechatAutoLock().isStartupLockDecided) { state, decided ->
+                            state != LockScreenLockState.Locked && decided
+                        }
+                        .collect { open ->
+                            if (open && ::mainNode.isInitialized) {
+                                pendingIntent?.let {
+                                    pendingIntent = null
+                                    mainNode.handleIntent(it)
+                                }
+                            }
+                        }
                 }
             }
         }
@@ -163,9 +185,27 @@ class MainActivity : NodeActivity() {
         // It can happen when the activity is killed by the system. The methods are called in this order :
         // onCreate(savedInstanceState=true) -> onNewIntent -> onResume -> onMainNodeInit
         if (::mainNode.isInitialized) {
-            mainNode.handleIntent(intent)
+            // STONECHAT (M13b Neon audit M13-5): not before the app is unlocked.
+            deliverIntent(intent)
         } else {
             setIntent(intent)
+        }
+    }
+
+    // STONECHAT (M13b Neon audit M13-5): the latest intent that came while the app was locked (a notification tap, a link, a share).
+    // Handling it switches account and opens the room, so it waits for the PIN.
+    private var pendingIntent: Intent? = null
+
+    private fun isLockedOrUndecided(): Boolean =
+        appBindings.lockScreenService().lockState.value == LockScreenLockState.Locked ||
+            !bindings<PrivacyBindings>().stonechatAutoLock().isStartupLockDecided.value
+
+    private fun deliverIntent(intent: Intent) {
+        if (isLockedOrUndecided()) {
+            Timber.tag(loggerTag.value).d("An intent waits for the unlock")
+            pendingIntent = intent
+        } else {
+            mainNode.handleIntent(intent)
         }
     }
 

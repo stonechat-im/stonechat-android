@@ -175,6 +175,9 @@ fun MessagesView(
     composerEmojiPicker: @Composable (height: Dp) -> Unit,
     modifier: Modifier = Modifier,
     forceJumpToBottomVisibility: Boolean = false,
+    // STONECHAT (M13b Neon audit M13-10): on for Element's own tests and previews. The nodes pass the StonechatHidden values.
+    showLocation: Boolean = true,
+    showPoll: Boolean = true,
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
     val eventContentValidationState = LocalEventContentValidationState.current
@@ -345,6 +348,8 @@ fun MessagesView(
                     ) {
                         MessagesViewContent(
                             state = state,
+                            showLocation = showLocation,
+                            showPoll = showPoll,
                             onContentClick = ::onContentClick,
                             onGalleryItemClick = { event, index ->
                                 val hideKeyboard = onGalleryEventItemClick(
@@ -587,6 +592,8 @@ private fun ReinviteDialog(state: MessagesState) {
 @Composable
 private fun MessagesViewContent(
     state: MessagesState,
+    showLocation: Boolean,
+    showPoll: Boolean,
     onContentClick: (TimelineItem.Event) -> Unit,
     onUserDataClick: (MatrixUser) -> Unit,
     onLinkClick: (Link, Boolean) -> Unit,
@@ -616,6 +623,8 @@ private fun MessagesViewContent(
             onSendLocationClick = onSendLocationClick,
             onCreatePollClick = onCreatePollClick,
             enableTextFormatting = state.enableTextFormatting,
+            showLocation = showLocation,
+            showPoll = showPoll,
         )
 
         if (state.voiceMessageComposerState.showPermissionRationaleDialog) {

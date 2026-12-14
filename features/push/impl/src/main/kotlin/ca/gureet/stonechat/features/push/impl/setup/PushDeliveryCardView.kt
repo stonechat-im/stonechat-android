@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.push.impl.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -133,7 +135,8 @@ fun PushDeliveryCardView(
                 style = ElementTheme.typography.fontBodySmMedium,
                 color = ElementTheme.colors.textPrimary,
             )
-            if (state.testResult !is PushTestResult.Running) {
+            // Only a test that arrived says what it proves; "nothing arrived" and "could not be sent" prove nothing (Neon audit M14-8).
+            if (state.testResult is PushTestResult.Arrived) {
                 Text(
                     text = stringResource(R.string.stonechat_push_test_scope),
                     style = ElementTheme.typography.fontBodySmRegular,
@@ -141,10 +144,17 @@ fun PushDeliveryCardView(
                 )
             }
         }
+        // The whole row is the switch (Neon audit M14-10): a screen reader announces one control, with its label and state.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = 6.dp)
+                .toggleable(
+                    value = state.onlyOwnGateway,
+                    role = Role.Switch,
+                    onValueChange = { state.eventSink(PushSetupEvent.SetOnlyOwnGateway(it)) },
+                )
+                .stonechatPushTestTag(StonechatPushTestTag.ONLY_OWN),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -162,8 +172,7 @@ fun PushDeliveryCardView(
             }
             Switch(
                 checked = state.onlyOwnGateway,
-                onCheckedChange = { state.eventSink(PushSetupEvent.SetOnlyOwnGateway(it)) },
-                modifier = Modifier.stonechatPushTestTag(StonechatPushTestTag.ONLY_OWN),
+                onCheckedChange = null,
             )
         }
     }
@@ -177,7 +186,10 @@ private fun PushStatus.offersSetUp(): Boolean = when (this) {
     PushStatus.Registering -> false
 }
 
-/** Images 0 to 6: not set up, setting up, own server, public gateway with the battery line, no own gateway, app gone, off. */
+/**
+ * One image per state of [PushDeliveryCardStateProvider]: not set up, setting up, own server, public gateway with the battery
+ * line, no own gateway, app gone, notifications off, ntfy.sh, earlier pusher not removed, notifications paused.
+ */
 @PreviewsDayNight
 @Composable
 internal fun PushDeliveryCardViewPreview(@PreviewParameter(PushDeliveryCardStateProvider::class) state: PushSetupState) = ElementPreview {

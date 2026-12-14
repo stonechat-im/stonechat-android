@@ -22,6 +22,9 @@
     <string name="stonechat_push_setup_server_description">To use your own ntfy server, set it in ntfy (Settings, then Default server) before you come back to Stonechat. Otherwise ntfy.sh is used.</string>
     <string name="stonechat_push_setup_server_using">Using %1$s.</string>
     <string name="stonechat_push_setup_server_move">Using %1$s, ntfy\'s public server. To move to your own: in ntfy, set Settings, then Default server, delete Stonechat\'s subscription, then tap Check again.</string>
+    <string name="stonechat_push_setup_server_public">Using the public gateway, %1$s, because your push server has no Matrix gateway of its own.</string>
+    <string name="stonechat_push_step_done">Done</string>
+    <string name="stonechat_push_step_todo">Not done yet</string>
     <string name="stonechat_push_setup_choose_title">Choose a notification app</string>
     <string name="stonechat_push_setup_choose_description">Several apps on this phone can deliver notifications. Choose the one Stonechat should use.</string>
     <string name="stonechat_push_setup_open_action">Open ntfy</string>
@@ -56,6 +59,7 @@
     <string name="stonechat_push_problem_no_own_gateway">Your push server has no Matrix gateway. Turn off \"Never use the public gateway\", or turn on the gateway in your ntfy server\'s settings.</string>
     <string name="stonechat_push_problem_unknown">Notifications could not be set up.</string>
     <string name="stonechat_push_problem_earlier_pusher">Stonechat could not remove its earlier registration, so notifications may still go through the public gateway. It tries again at the next start, or tap Check again.</string>
+    <string name="stonechat_push_problem_paused">Notifications are turned off for this device. Turn them on in the settings below.</string>
     <string name="stonechat_push_set_up_action">Set up</string>
     <string name="stonechat_push_only_own_title">Never use the public gateway</string>
     <string name="stonechat_push_only_own_description">Refuse the public UnifiedPush gateway. If your push server has no Matrix gateway of its own, notifications stop instead.</string>

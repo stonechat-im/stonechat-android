@@ -52,8 +52,11 @@ class DefaultUnifiedPushGatewayResolver(
             val customUrl = "$customBase/_matrix/push/v1/notify"
             Timber.tag(loggerTag.value).i("Testing $customUrl")
             return withContext(coroutineDispatchers.io) {
-                val api = unifiedPushApiFactory.create(customBase)
                 try {
+                    // STONECHAT: M14 Neon audit M14-6: created inside the try. An endpoint the HTTP client cannot build a
+                    // base URL for (an odd host, say) is an Error answer, as for any other failure, and no longer an exception
+                    // that ends the registration without a failure Stonechat can show.
+                    val api = unifiedPushApiFactory.create(customBase)
                     val discoveryResponse = api.discover()
                     if (discoveryResponse.unifiedpush.gateway == "matrix") {
                         Timber.tag(loggerTag.value).d("The endpoint seems to be a valid UnifiedPush gateway")

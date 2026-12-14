@@ -79,6 +79,11 @@ class DefaultLockScreenService(
         })
         // STONECHAT (M13b): tell MainActivity's splash gate when the start-up lock decision is made.
         coroutineScope.lockIfNeeded().invokeOnCompletion { stonechatAutoLock.onStartupLockDecided() }
+        // STONECHAT (M13b Neon audit M13-1): when the time away has reached the setting, lock inside the activity's onStart. The event
+        // below decides too, but it comes later (a coroutine, then a DataStore read), and until then the returned screen is shown.
+        stonechatAutoLock.setLockNowListener {
+            if (isPinSetupNow.value == true) _lockState.value = LockScreenLockState.Locked
+        }
         observeAppForegroundState()
         observeSessionsState()
     }

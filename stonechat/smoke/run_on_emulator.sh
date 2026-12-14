@@ -57,6 +57,10 @@ dump_screen() { # dump_screen label
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || { sleep 3; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; }
   adb pull /sdcard/ui.xml "$OUT/ui-$1.xml" > /dev/null 2>&1
   python3 -I "$HERE/screen_text.py" "$OUT/ui-$1.xml"
+  # Neon audit fixes: which activities exist and which window is on top, for a PIN screen that did not take the typed digits.
+  echo "--- activities and windows after $1"
+  adb shell dumpsys activity activities | tr -d '\r' | grep -E "ResumedActivity|ActivityRecord\{.*(MainActivity|PinUnlockActivity)" | cut -c1-200 | head -n 12
+  adb shell dumpsys window windows | tr -d '\r' | grep -E "Window #.*(MainActivity|PinUnlockActivity)" | cut -c1-200 | head -n 8
 }
 
 run_flows() { # run_flows label flows...  (extra env, such as another username, comes from the caller)

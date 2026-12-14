@@ -87,7 +87,7 @@ Element files edited (ledger in `UPSTREAM.md`): `ElementThemeApp.kt`, `ElementXA
 
 # M13b: Settings root, Privacy and security, app lock, hiding
 
-Status: ready for audit, waiting for the owner (CI green on round 3; not merged, no audit started)
+Status: done (merged; audited by Fable, fixes S1 to S5 applied; a second audit by Neon is fixed in pull request 22, see "M13 Neon audit fixes")
 Date: 2026-12-09
 Branch and pull request: `m/13b-settings`, [#19](https://github.com/gureetk/stonechat-android/pull/19) (draft, audit hold)
 Upstream base: `stonechat` at `9a6e6b66` (after M13a, PR 18)
@@ -183,7 +183,7 @@ Not verified: anything on a phone; the recent-apps thumbnail (FLAG_SECURE is che
 - Smoke runs every screenshot flow with "Hide content in recent apps" stored as off by the harness (Maestro cannot screenshot a secure window). The default (on) is checked once right after sign-in, and the switch is driven on and off through the screen in 14 and 14b.
 
 - A return-from-background lock shows MainActivity's last frame until Element's PIN activity starts (Element behaviour). With hide in recents off this could flash content.
-- The native call screen still calls Element's `handleSecureFlag` on its own window; calls are hidden, so it is unreachable.
+- The native call screen still calls Element's `handleSecureFlag` on its own window. (Correction after the Neon audit: "unreachable" was too strong. Only the call button is removed; a ringing call and Join are not gated. Open question 7 of the Neon audit below.)
 - Space invites under Requests open Element's space screen.
 
 ## M13b for the next hand test
@@ -209,10 +209,10 @@ Not verified: anything on a phone; the recent-apps thumbnail (FLAG_SECURE is che
 
 Audit: `antigravity/M13b-audit-report-fable.md` (no blocker; S1 to S5 should-fix). The owner chose: S3, changing the auto-lock time needs the PIN; S4, with a PIN set "Hide content in recent apps" is forced on, as Element does. All five are fixed in this pull request. Nits N1 to N6 are left as written in the report.
 
-- **S1, content visible while locked.** `MainActivity` draws `StonechatLockCover` (features/privacy) over all its content while the lock state is `Locked`: an opaque canvas that takes every touch and hides what is under it from accessibility. It covers the wait for the PIN activity on return, a notification tap or deep link that brings `MainActivity` over the PIN screen, and the split-screen case. The lock service keeps "a PIN exists" in a `StateFlow`, so the return decision no longer waits for the keystore. Test: `StonechatLockCoverTest` (cover drawn and touches blocked when locked; absent when not).
+- **S1, content visible while locked.** `MainActivity` draws `StonechatLockCover` (features/privacy) over all its content while the lock state is `Locked`: an opaque canvas that takes every touch. (Correction after the Neon audit: it did not hide the content from accessibility services; `StonechatLockGuard` now does, see "M13 Neon audit fixes".) It covers the wait for the PIN activity on return, a notification tap or deep link that brings `MainActivity` over the PIN screen, and the split-screen case. The lock service keeps "a PIN exists" in a `StateFlow`, so the return decision no longer waits for the keystore. Test: `StonechatLockCoverTest` (cover drawn and touches blocked when locked; absent when not).
 - **S2, deep-sleep gap.** `ElementXApplication.onCreate` registers `installStonechatAutoLockTracker()`: activity callbacks that stamp the departure (last activity stopped, not for a configuration change) and the return (first activity started) on `elapsedRealtime` at the moment they happen. They reach the lock service as `StonechatAutoLock.events`, a non-conflated flow, which replaces `AppForegroundStateService.isInForeground` (still started for Element's other users). So neither `ProcessLifecycleOwner`'s 700 ms delay nor a sleep inside it can hide a departure, and a return that cancels the delayed report is still seen. The background timer also subtracts the time already gone when the service handles the departure late. Tests: `AutoLockTimerTest` (events and stamped decisions, 2 new), `StonechatAutoLockServiceTest` (late handling after deep sleep, timer from the stamp, configuration change, moving between activities: 4 new).
 - **S3, PIN for the auto-lock time.** Privacy and security is now a small flow (`PrivacyFlowNode`). Tapping Auto-lock opens Element's in-app PIN check (`PinUnlockNode`, as Element's lock settings open it, through a new `LockScreenEntryPoint.Target.Unlock`); the choice opens only after the PIN (or fingerprint, as Element allows there), once per pass. Test: `PrivacyPresenterTest` "the auto-lock choice opens only after the PIN".
-- **S4, recents with a PIN.** The window holds FLAG_SECURE while the switch is on or a PIN is set (`isHiddenInRecents`). The switch shows on and disabled while a PIN is set, with "Always on while a PIN is set." Test: `PrivacyPresenterTest` S4 case. The PIN screen's own window (N2) is unchanged.
+- **S4, recents with a PIN.** The window holds FLAG_SECURE while the switch is on or a PIN is set (`isHiddenInRecents`). The switch shows on and disabled while a PIN is set, with "Always on while a PIN is set." Test: `PrivacyPresenterTest` S4 case. The PIN screen's own window was unchanged here; the Neon audit fixes sets `FLAG_SECURE` on it too.
 - **S5, cold start with a PIN.** `15_app_lock` now stops and starts the app with the PIN set, expects Element's unlock screen, enters the PIN and expects the app. It also enters the PIN before the auto-lock choice (S3) and no longer takes `150-AppLocked`, because the window is secure while a PIN is set (S4) and Maestro cannot screenshot it.
 - Element files edited for the fixes (ledger updated): `ElementXApplication.kt`, `MainActivity.kt`, `DefaultLockScreenService.kt` (all already in the ledger), and new: `LockScreenEntryPoint.kt` (one enum entry), `DefaultLockScreenEntryPoint.kt` (one line), `LockScreenFlowNode.kt` (one target, about ten lines). The workflow also runs Element's `DefaultLockScreenEntryPointTest`.
 - Verification: see "CI after the audit fixes" below.
@@ -236,5 +236,56 @@ Not verified after the fixes: anything on a phone; the cover's timing by eye (a 
 5. Smoke `02_firstrun` has a known flaky Element start-up freeze; re-run before blaming M13b.
 6. `15_app_lock` types PIN 2580 and taps "Forgot PIN?" only as the lock-screen marker; check its keypad taps first if it fails.
 7. Ledger in `stonechat/UPSTREAM.md` already lists every M13b edit (16 M13b mentions).
-8. Then complete this section (status, verification) and add the BUILD_LOG.md index line.
+8. Done: the status and the BUILD_LOG.md index line were completed after the merge.
 
+---
+
+# M13 Neon audit fixes (pull request 22 into `stonechat`)
+
+Status: done, CI green at `48c5e2f9`, open for the owner (draft)
+Date: 2026-12-14
+Branch and pull request: `claude/project-thread-xjciyb`, pull request 22 (draft)
+Upstream base: `stonechat` after M14 (`09f0bd58`)
+
+A second, independent audit (Neon, 16 findings) read the merged M13b. Each finding was checked against `stonechat` first; none was already fixed. Nothing was compiled or run in the workspace; the CI result is recorded under "CI for the Neon fixes".
+
+## Fixed
+
+- **M13-1. Lock at the moment of return.** `AutoLockTimer` caches the auto-lock delay (it collects the setting on the application scope), stamps the time of departure, and on the first activity start after a long enough absence tells the lock service to lock synchronously (`StonechatAutoLock.setLockNowListener`, set by `DefaultLockScreenService`). So the lock state is already `Locked` in the first frame after the return. A configuration change, a cold start and an unknown setting do not lock.
+- **M13-2. Content readable while locked.** The new `StonechatLockGuard` (in `StonechatLockCover.kt`) covers the content when the state is `Locked` or not yet decided, clears focus, and removes the covered content from the accessibility tree (`clearAndSetSemantics {}`). `MainActivity` uses it instead of `StonechatLockCover`. Open dialogs and hardware keyboards were not tested.
+- **M13-3. PIN window.** `PinUnlockActivity` sets `FLAG_SECURE` in release builds, not in debuggable builds (see "CI for the Neon fixes": with the flag, `15_app_lock` failed twice at the PIN typed on that screen; without it, the flow passed; the cause was not found). The smoke build is a debug build, so no flow covers the flag.
+- **M13-4. Cold start.** The guard covers the app until the startup lock decision is made (`isStartupLockDecided`). Not done: failing closed when the keystore is broken (see below).
+- **M13-5. Intents while locked.** `MainActivity` holds a pending intent (notification tap, deep link, share) while the app is locked or the lock is undecided, and delivers it once the lock is open.
+- **M13-6. Process death on the PIN screen.** `PinUnlockActivity` finishes only when the state is `Unlocked` and the startup decision is made; it is `singleTop` in the manifest, and handles `smallestScreenSize`.
+- **M13-9. Launcher icon.** `LauncherIconStore.set` commits synchronously (a failed commit logs a warning).
+- **M13-10. Hiding and tests that CI did not run.** `StartChatView` and `StartChatNode` take `showCreateRoom` and `showRoomDirectory` (default true, so Element's tests are unchanged); the node passes `!StonechatHidden.*`. `AttachmentsBottomSheet` and `MessagesView` take `showLocation` and `showPoll` the same way, and `MessagesNode` and `ThreadedMessagesNode` pass them. Gating inside `MessagesView` itself failed Element's `MessagesViewTest` (poll and location clicks) in CI, which is why the nodes pass them. The workflow now runs `StartChatViewTest` and `MessagesViewTest`, which were never run. A test of the new `Unlock` target and of `PrivacyFlowNode` was not added.
+- **M13-11.** `PrivacyPresenterTest`'s S4 case starts with `hideInRecents = true` and runs the pending work, so it fails if the `if (!isPinSet)` guard is removed. `15_app_lock` still does not check `FLAG_SECURE` with a PIN.
+- **M13-15.2.** `LauncherIconSwitcher.ensureMatches` returns `apply(setting).isSuccess`.
+- **M13-16.3, 16.4.** The test is named for what it checks ("isElementCallAvailable is always false because Element Call is hidden"); a `STONECHAT (M13a)` comment on `NavTarget.Appearance` in `PreferencesFlowNode.kt`; this log's status, draft leftover and inaccurate claims are corrected above.
+- Tests added: `AutoLockTimerTest` (5), `StonechatLockCoverTest` (3), `LauncherIconSwitcherTest` (1); ledger rows added for every Element file edited.
+
+## Not done (with the reason)
+
+- **M13-4, failing closed.** If the keystore or the PIN storage is broken, the lock decision could fail closed (cover forever). That can trap users out of their own app; it needs the owner's decision.
+- **M13-7, ringing call and Join.** Gating them with a constant would break Element's `DefaultNotificationResultProcessorTest`, `TimelineViewTest` and `MessagesViewTest`; it needs an injected seam, or an owner decision to accept those tests' changes.
+- **M13-8.** `NavTarget.Privacy` holds frozen parameters; fixing it needs a session-scoped summary.
+- **M13-12.** A narrow race between the background timer and a quick unlock; low.
+- **M13-13.** External pickers (file chooser, camera, a Custom Tab) make the app leave the screen; under "Immediately" that locks on return. Document it rather than change it.
+- **M13-14.** `stonechat_privacy` (the stored settings) is not reset after the three-wrong-PIN sign-out; owner decision.
+- **M13-15.1.** The Android 12+ splash on a UiModeManager night-mode change.
+- **M13-16.1, 16.2, 16.5.** The setup PIN screen text, the Space CreateRoom entry and the unused fields in `PreferencesRootNode`.
+
+## CI for the Neon fixes
+
+Pull request 22, head `48c5e2f9`; the rounds are described in the M14 log's "CI for the Neon fixes" (compile errors in the first push, Element's `MessagesViewTest` run for the first time, two network failures while downloading the KSP plugin, and the PIN screen in smoke flow 15). For M13:
+
+- **Unit tests, all passed at `48c5e2f9`:** `features/privacy` 37 (`AutoLockTimerTest` 19, `PrivacyPresenterTest` 8, `StonechatLockCoverTest` 5, `StonechatPrivacyGateTest` 3, `PrivacySettingsStoreTest` 2); `features/lockscreen` 18 (`StonechatAutoLockServiceTest` 13, `DefaultLockScreenServiceTest` 3, `DefaultLockScreenEntryPointTest` 2); `features/appearance` 16 (`LauncherIconSwitcherTest` 10); `features/startchat` `StartChatViewTest` 6; `features/messages` 107 (`MessagesViewTest` 37); `libraries/stonechatui` 10; `DefaultSessionEnterpriseServiceTest` 1.
+- **Emulator smoke, 20 flows passed**, including `14_privacy`, `14b_privacy_hide_off` and `15_app_lock` (PIN set, Immediately, Home and back, locked, PIN, app; cold start with the PIN; PIN removed).
+- **Smoke flow 15 and the PIN window (M13-3).** With `FLAG_SECURE` on `PinUnlockActivity`, flow 15 failed twice at the first PIN typed on that screen after the return: the keypad showed "Wrong PIN" although the flow taps 2, 5, 8, 0 (the PIN set a few steps before, and accepted by the in-app check). The same run passed with the flag skipped in debuggable builds. The cause is not known (a secure window on top changes what Maestro sees or does; I could not see the screen or a log). So the flag is in release builds only, and no smoke flow covers it.
+- Not verified: anything on a phone; the lock in the first frame after a return (unit tests with a fake clock only); the covered app under TalkBack and with a hardware keyboard; an intent held while locked and delivered after the unlock (no test of `MainActivity`); the hidden entries in `StartChatNode`, `MessagesNode` and `ThreadedMessagesNode` (the views are tested with the entries on, the nodes' arguments are not); the PIN screen's `FLAG_SECURE` in a release build.
+
+## Open questions for the Director
+
+- Should the lock fail closed when the keystore is broken (4)?
+- Should a ringing call and Join be hidden behind an injected seam (7)?
+- Should signing out reset the privacy settings (14)?
