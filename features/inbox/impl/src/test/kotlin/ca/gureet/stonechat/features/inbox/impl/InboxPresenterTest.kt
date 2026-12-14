@@ -511,11 +511,11 @@ class InboxPresenterTest {
         )
         val client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList }))
         createPresenter(client, roomOrigins = origins, favouritesRoomList = favourites).test {
-            consumeItemsUntilPredicate { it.favourites.isNotEmpty() }
+            // The grid and the list arrive in either order: wait for a state that has both.
+            val state = consumeItemsUntilPredicate { it.favourites.isNotEmpty() && it.content is InboxContent.Rows }.last()
             runCurrent()
             assertThat(origins.resolveCalls.last()).containsExactly(A_ROOM_ID_2)
             // The list's own call does not drop them: the queue of the first call is replaced by the second.
-            val state = consumeItemsUntilPredicate { it.content is InboxContent.Rows }.last()
             state.eventSink(InboxEvent.UpdateVisibleRange(0..0))
             advanceTimeBy(1.seconds)
             assertThat(origins.resolveCalls.last()).containsExactly(A_ROOM_ID_2, A_ROOM_ID).inOrder()
