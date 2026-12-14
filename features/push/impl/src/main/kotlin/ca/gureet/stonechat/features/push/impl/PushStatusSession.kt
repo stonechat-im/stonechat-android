@@ -16,11 +16,14 @@ import ca.gureet.stonechat.features.push.api.PushStatusService
 import ca.gureet.stonechat.pushproviders.unifiedpush.EarlierPusherNotRemovedException
 import ca.gureet.stonechat.pushproviders.unifiedpush.NoOwnGatewayException
 import ca.gureet.stonechat.pushproviders.unifiedpush.OwnGatewayUnreachableException
+import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatEarlierPusherRemover
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatEndpointHost
+import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatOwnGatewayGuard
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.exception.isNetworkError
@@ -31,6 +34,8 @@ import io.element.android.libraries.push.api.PusherRegistrationFailure
 import io.element.android.libraries.pushproviders.api.PushProvider
 import io.element.android.libraries.pushproviders.api.RegistrationFailure
 import io.element.android.libraries.pushproviders.unifiedpush.DefaultPushGatewayHttpUrlProvider
+import io.element.android.libraries.pushstore.api.UserPushStoreFactory
+import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.services.appnavstate.api.AppForegroundStateService
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +52,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
@@ -67,12 +73,20 @@ class PushStatusSession(
     private val appForegroundStateService: AppForegroundStateService,
     private val pushSetupStore: PushSetupStore,
     private val defaultPushGatewayHttpUrlProvider: DefaultPushGatewayHttpUrlProvider,
+    private val userPushStoreFactory: UserPushStoreFactory,
+    private val pushClientSecret: PushClientSecret,
+    private val earlierPusherRemover: StonechatEarlierPusherRemover,
+    private val ownGatewayGuard: StonechatOwnGatewayGuard,
+    private val coroutineDispatchers: CoroutineDispatchers,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : PushStatusService, PushStatusRecorder {
     private val sessionId = matrixClient.sessionId
     private val readings = MutableStateFlow(PushReadings.Empty)
     private val lastFailure = MutableStateFlow<RegistrationFailureKind?>(null)
     private val registering = MutableStateFlow(false)
+
+    // Element's "Enable notifications for this device" (Neon audit M14-2). True until the store has answered.
+    private val deviceNotificationsEnabled = MutableStateFlow(true)
 
     // Until LoggedInPresenter's first registration of this run has answered, the status says "Setting up…", so the inbox
     // does not flash "not set up" while ntfy is still answering.
@@ -94,8 +108,8 @@ class PushStatusSession(
             combine(registering, firstResultSeen) { registering, seen -> registering || !seen },
             readings,
             lastFailure,
-            pushSetupStore.onlyOwnGateway(sessionId),
-        ) { verified, registering, readings, lastFailure, onlyOwnGateway ->
+            combine(pushSetupStore.onlyOwnGateway(sessionId), deviceNotificationsEnabled) { onlyOwn, enabled -> onlyOwn to enabled },
+        ) { verified, registering, readings, lastFailure, (onlyOwnGateway, deviceNotifications) ->
             PushStatusCalculator.calculate(
                 PushStatusInputs(
                     verified = verified,
@@ -103,25 +117,49 @@ class PushStatusSession(
                     readings = readings,
                     lastRegistrationFailure = lastFailure,
                     onlyOwnGateway = onlyOwnGateway,
+                    deviceNotificationsEnabled = deviceNotifications,
                 )
             )
         }
             .onEach { statusFlow.value = it }
             .launchIn(sessionCoroutineScope)
+        // "Not now" removes the banner for a status that needs setting up. Once the status is Active it has done its job, and a
+        // later problem (the app removed, notifications off) shows its banner again (Neon audit M14-13).
+        statusFlow
+            .map { it is PushStatus.Active }
+            .distinctUntilChanged()
+            .filter { it }
+            .onEach { pushSetupStore.setNotNow(sessionId, false) }
+            .launchIn(sessionCoroutineScope)
+        // Element's "Enable notifications for this device" is part of the status. Turned on again, Element registers by itself;
+        // it is registered here too so the result is recorded (and a choice of distributors is asked for): registering is
+        // idempotent.
+        userPushStoreFactory.getOrCreate(sessionId).getNotificationEnabledForDevice()
+            .onEach { deviceNotificationsEnabled.value = it }
+            .drop(1)
+            .filter { it }
+            .onEach { checkAgain() }
+            .launchIn(sessionCoroutineScope)
         // Each time the app comes to the foreground (the first value included): read again, and register again if the last
-        // attempt found no distributor (or several) and there is one now.
+        // attempt found no distributor (or several) and there is one now, or if the distributor this session registered with
+        // was gone and is installed again (Neon audit M14-4: a reinstalled app has no subscription of ours).
         appForegroundStateService.isInForeground
             .filter { it }
             .onEach {
+                val wasRemoved = PushStatusCalculator.distributorRemoved(readings.value)
                 val newReadings = read()
+                val removed = PushStatusCalculator.distributorRemoved(newReadings)
                 val waitingForADistributor = lastFailure.value == RegistrationFailureKind.NoDistributors ||
                     lastFailure.value == RegistrationFailureKind.DistributorChoiceNeeded
-                if (waitingForADistributor &&
+                val distributorCameBack = wasRemoved && !removed
+                if ((waitingForADistributor || distributorCameBack) &&
                     newReadings.installedDistributors.isNotEmpty() &&
                     newReadings.distributorChoices.isEmpty() &&
                     matrixClient.sessionVerificationService.sessionVerifiedStatus.value == SessionVerifiedStatus.Verified
                 ) {
                     checkAgain()
+                } else if (removed && newReadings.hasEndpoint) {
+                    unsetPusherOfRemovedDistributor()
                 }
             }
             .launchIn(sessionCoroutineScope)
@@ -138,10 +176,16 @@ class PushStatusSession(
 
     override suspend fun checkAgain() {
         registrationMutex.withLock {
+            // With the device's notifications off, Element drops every push, and registering again would only put a pusher back
+            // that Element removed. The status says so (Neon audit M14-2).
+            if (!deviceNotificationsEnabled.value) {
+                read()
+                return
+            }
             if (holdForDistributorChoice()) return
             registering.value = true
             try {
-                record(pushService.ensurePusherIsRegistered(matrixClient))
+                recordAndRead(pushService.ensurePusherIsRegistered(matrixClient))
             } finally {
                 registering.value = false
             }
@@ -150,7 +194,7 @@ class PushStatusSession(
 
     override suspend fun holdForDistributorChoice(): Boolean {
         if (read().distributorChoices.isEmpty()) return false
-        record(Result.failure(DistributorChoiceNeededException()))
+        recordAndRead(Result.failure(DistributorChoiceNeededException()))
         return true
     }
 
@@ -158,11 +202,16 @@ class PushStatusSession(
     fun chooseDistributor(value: String) {
         sessionCoroutineScope.launch {
             registrationMutex.withLock {
-                val provider = currentProvider() ?: return@withLock
-                val distributor = provider.getDistributors().firstOrNull { it.value == value } ?: return@withLock
+                val provider = currentProvider()
+                val distributor = provider?.getDistributors()?.firstOrNull { it.value == value }
+                if (provider == null || distributor == null) {
+                    // The app was uninstalled since the list was drawn (Neon audit M14-7): the list is read again.
+                    read()
+                    return@withLock
+                }
                 registering.value = true
                 try {
-                    record(pushService.registerWith(matrixClient, provider, distributor))
+                    recordAndRead(pushService.registerWith(matrixClient, provider, distributor))
                 } finally {
                     registering.value = false
                 }
@@ -171,23 +220,63 @@ class PushStatusSession(
     }
 
     override fun record(result: Result<Unit>) {
+        sessionCoroutineScope.launch { recordAndRead(result) }
+    }
+
+    /**
+     * Reads the phone again, then records the result: the status never combines the new result with the readings from before
+     * the registration, which showed "Not set up" for a moment after a registration that had worked (Neon audit M14-7).
+     */
+    private suspend fun recordAndRead(result: Result<Unit>) {
+        read()
         val failure = result.exceptionOrNull()
-        firstResultSeen.value = true
-        lastFailure.value = failure?.toFailureKind()
-        if (failure != null) {
+        if (failure == null) {
+            lastFailure.value = null
+        } else {
             // The kind only: Element's messages can hold a URL.
-            Timber.w("Push registration failed: ${lastFailure.value}")
+            val kind = failure.toFailureKind()
+            // No kind: a network error while registering again. What is known stays, and is not wiped by a registration that
+            // could not even try (Neon audit M14-7).
+            if (kind != null) lastFailure.value = kind
+            Timber.w("Push registration failed: ${kind ?: "offline"}")
         }
-        refresh()
+        firstResultSeen.value = true
+    }
+
+    /**
+     * Neon audit M14-4: the distributor this session registered with was uninstalled. Its pusher stays on the homeserver, sending
+     * to a topic nobody listens to any more, so it is removed (the stored endpoint and gateway with it). The status stays "the
+     * app is gone"; installing the app again registers anew.
+     */
+    private suspend fun unsetPusherOfRemovedDistributor() {
+        registrationMutex.withLock {
+            val secret = pushClientSecret.getSecretForUser(sessionId)
+            earlierPusherRemover.remove(secret)
+                .onFailure { Timber.w("The pusher of a removed push app could not be removed") }
+            read()
+        }
     }
 
     /**
      * "Never use the public gateway": stored, then registered again so the homeserver gets the gateway the switch allows.
      * In the session's scope, so leaving the screen does not cut it short.
+     *
+     * Turned on while the pusher registered earlier goes through the public gateway, that pusher is removed first (Neon audit
+     * M14-3): registering again only reaches the guard when the push app answers, and an app that is asleep, offline or gone
+     * never does. If the pusher cannot be removed, that is the status, and nothing else is tried.
      */
     fun setOnlyOwnGateway(value: Boolean) {
         sessionCoroutineScope.launch {
             pushSetupStore.setOnlyOwnGateway(sessionId, value)
+            if (value) {
+                val refusal = registrationMutex.withLock {
+                    ownGatewayGuard.refuseStoredPublicGateway(pushClientSecret.getSecretForUser(sessionId)).also { read() }
+                }
+                if (refusal is EarlierPusherNotRemovedException) {
+                    recordAndRead(Result.failure(refusal))
+                    return@launch
+                }
+            }
             checkAgain()
         }
     }
@@ -210,24 +299,27 @@ class PushStatusSession(
     private suspend fun currentProvider(): PushProvider? =
         pushService.getCurrentPushProvider(sessionId) ?: pushService.getAvailablePushProviders().firstOrNull()
 
+    /** The package manager, the stores and the permission are read off the main thread (Neon audit M14-9). */
     private suspend fun read(): PushReadings {
-        val provider = currentProvider()
-        val installed = provider?.getDistributors().orEmpty()
-        val config = provider?.getPushConfig(sessionId)
-        val defaultHost = StonechatEndpointHost.of(defaultPushGatewayHttpUrlProvider.provide())
-        val permissionGranted = if (sdkIntProvider.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
-            permissionStateProvider.isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            true
+        val newReadings = withContext(coroutineDispatchers.io) {
+            val provider = currentProvider()
+            val installed = provider?.getDistributors().orEmpty()
+            val config = provider?.getPushConfig(sessionId)
+            val defaultHost = StonechatEndpointHost.of(defaultPushGatewayHttpUrlProvider.provide())
+            val permissionGranted = if (sdkIntProvider.isAtLeast(Build.VERSION_CODES.TIRAMISU)) {
+                permissionStateProvider.isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                true
+            }
+            PushReadings(
+                permissionGranted = permissionGranted,
+                installedDistributors = installed,
+                storedDistributorValue = provider?.getCurrentDistributorValue(sessionId),
+                hasEndpoint = config != null,
+                gateway = config?.url?.let { PushStatusCalculator.gatewayKind(StonechatEndpointHost.of(it), defaultHost) },
+                distributorChoices = if (installed.size > 1 && provider?.getCurrentDistributor(sessionId) == null) installed else emptyList(),
+            )
         }
-        val newReadings = PushReadings(
-            permissionGranted = permissionGranted,
-            installedDistributors = installed,
-            storedDistributorValue = provider?.getCurrentDistributorValue(sessionId),
-            hasEndpoint = config != null,
-            gateway = config?.url?.let { PushStatusCalculator.gatewayKind(StonechatEndpointHost.of(it), defaultHost) },
-            distributorChoices = if (installed.size > 1 && provider?.getCurrentDistributor(sessionId) == null) installed else emptyList(),
-        )
         readings.value = newReadings
         return newReadings
     }
@@ -239,19 +331,27 @@ private fun SessionVerifiedStatus.toVerified(): Boolean? = when (this) {
     SessionVerifiedStatus.Verified -> true
 }
 
-/** M14: Element's failures, reduced to a kind. A network error while registering again is ignored, as Element's dialog did. */
+/**
+ * M14: Element's failures, reduced to a kind. A network error while registering again gives null, and the caller ignores it, as
+ * Element's dialog did. A network error on a first registration is "could not be set up", not a refusal by the homeserver (Neon
+ * audit M14-7).
+ */
 internal fun Throwable.toFailureKind(): RegistrationFailureKind? = when (this) {
     is PusherRegistrationFailure.AccountNotVerified -> RegistrationFailureKind.NotVerified
     is PusherRegistrationFailure.NoDistributorsAvailable,
     is PusherRegistrationFailure.NoProvidersAvailable -> RegistrationFailureKind.NoDistributors
-    is PusherRegistrationFailure.RegistrationFailure ->
-        if (isRegisteringAgain && clientException.isNetworkError()) null else RegistrationFailureKind.HomeserverRejected
-    is RegistrationFailure ->
-        if (isRegisteringAgain && clientException.isNetworkError()) null else RegistrationFailureKind.HomeserverRejected
+    is PusherRegistrationFailure.RegistrationFailure -> clientException.toRegistrationKind(isRegisteringAgain)
+    is RegistrationFailure -> clientException.toRegistrationKind(isRegisteringAgain)
     is NoOwnGatewayException -> RegistrationFailureKind.NoOwnGateway
     is OwnGatewayUnreachableException -> RegistrationFailureKind.GatewayUnreachable
     is EarlierPusherNotRemovedException -> RegistrationFailureKind.EarlierPusherNotRemoved
     is DistributorChoiceNeededException -> RegistrationFailureKind.DistributorChoiceNeeded
+    else -> RegistrationFailureKind.Unknown
+}
+
+private fun Throwable.toRegistrationKind(isRegisteringAgain: Boolean): RegistrationFailureKind? = when {
+    !isNetworkError() -> RegistrationFailureKind.HomeserverRejected
+    isRegisteringAgain -> null
     else -> RegistrationFailureKind.Unknown
 }
 

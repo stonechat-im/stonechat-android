@@ -114,14 +114,16 @@ jobs:
           ./gradlew :libraries:stonechatui:testDebugUnitTest --stacktrace --no-configuration-cache
           ./gradlew :features:preferences:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache
           ./gradlew :features:enterprise:impl-foss:testDebugUnitTest --tests '*DefaultSessionEnterpriseServiceTest*' --stacktrace --no-configuration-cache
-      # M14: the push status module (calculator, store, failure kinds), the UnifiedPush receiver with Stonechat's own-gateway
-      # guard, Element's LoggedInPresenter (its registration result now goes to the push status) and Element's Notifications
+      # M14 (and its Neon audit fixes): the push status module (calculator, store, failure kinds, session, test button), the
+      # UnifiedPush receiver with Stonechat's own-gateway guard, the gateway resolver, the HTTP logging interceptor (a push
+      # gateway request is logged without its body), Element's LoggedInPresenter (its registration result now goes to the push status) and Element's Notifications
       # screen test (the view gained the Delivery card slot).
       - name: Unit tests of push through ntfy
         if: ${{ !cancelled() }}
         run: |
           ./gradlew :features:push:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --tests '*DefaultUnifiedPushGatewayResolverTest*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:network:testDebugUnitTest --stacktrace --no-configuration-cache
           ./gradlew :appnav:testDebugUnitTest --tests '*LoggedInPresenterTest*' --stacktrace --no-configuration-cache
           ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*NotificationSettingsViewTest*' --stacktrace --no-configuration-cache
       # M6: the window and splash colours are XML and cannot read the Kotlin palette, so check them against the palette file.

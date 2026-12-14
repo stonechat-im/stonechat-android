@@ -40,26 +40,23 @@ class PushTester(
             diagnosticPushHandler.state.first()
             clock.epochMillis() - start
         }
-        val sent = try {
-            pushService.testPush(sessionId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The class only: a gateway error message can hold a URL.
-            Timber.w("Test push failed: ${e.javaClass.simpleName}")
-            false
+        var sent = false
+        // One timeout for asking the gateway and for the push arriving: a push server that hangs must not keep the button at
+        // "Sending…" for as long as the HTTP client's own timeouts (Neon audit M14-8).
+        val result = withTimeoutOrNull(TEST_TIMEOUT) {
+            sent = try {
+                pushService.testPush(sessionId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The class only: a gateway error message can hold a URL.
+                Timber.w("Test push failed: ${e.javaClass.simpleName}")
+                false
+            }
+            if (sent) PushTestResult.Arrived(arrival.await()) else PushTestResult.Failed
         }
-        if (!sent) {
-            arrival.cancel()
-            return@coroutineScope PushTestResult.Failed
-        }
-        val millis = withTimeoutOrNull(TEST_TIMEOUT) { arrival.await() }
-        if (millis == null) {
-            arrival.cancel()
-            PushTestResult.NothingArrived
-        } else {
-            PushTestResult.Arrived(millis)
-        }
+        arrival.cancel()
+        result ?: if (sent) PushTestResult.NothingArrived else PushTestResult.Failed
     }
 
     private companion object {

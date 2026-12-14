@@ -11,6 +11,7 @@ import ca.gureet.stonechat.pushproviders.unifiedpush.EarlierPusherNotRemovedExce
 import ca.gureet.stonechat.pushproviders.unifiedpush.NoOwnGatewayException
 import ca.gureet.stonechat.pushproviders.unifiedpush.OwnGatewayUnreachableException
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.exception.ClientException
 import io.element.android.libraries.push.api.PusherRegistrationFailure
 import org.junit.Test
 
@@ -25,5 +26,23 @@ class FailureKindTest {
         assertThat(EarlierPusherNotRemovedException().toFailureKind()).isEqualTo(RegistrationFailureKind.EarlierPusherNotRemoved)
         assertThat(DistributorChoiceNeededException().toFailureKind()).isEqualTo(RegistrationFailureKind.DistributorChoiceNeeded)
         assertThat(IllegalStateException("Registration failed").toFailureKind()).isEqualTo(RegistrationFailureKind.Unknown)
+    }
+
+    // Neon audit M14-7: a network error is not the homeserver refusing the pusher.
+    @Test
+    fun `a network error on a first registration is not a refusal, and while registering again it is ignored`() {
+        val offline = ClientException.Generic("error sending request for url (https://example.org/)", details = null)
+        assertThat(PusherRegistrationFailure.RegistrationFailure(offline, isRegisteringAgain = false).toFailureKind())
+            .isEqualTo(RegistrationFailureKind.Unknown)
+        assertThat(PusherRegistrationFailure.RegistrationFailure(offline, isRegisteringAgain = true).toFailureKind()).isNull()
+    }
+
+    @Test
+    fun `an answer from the homeserver that refuses the pusher is a refusal`() {
+        val refused = ClientException.Generic("M_FORBIDDEN", details = null)
+        assertThat(PusherRegistrationFailure.RegistrationFailure(refused, isRegisteringAgain = false).toFailureKind())
+            .isEqualTo(RegistrationFailureKind.HomeserverRejected)
+        assertThat(PusherRegistrationFailure.RegistrationFailure(refused, isRegisteringAgain = true).toFailureKind())
+            .isEqualTo(RegistrationFailureKind.HomeserverRejected)
     }
 }

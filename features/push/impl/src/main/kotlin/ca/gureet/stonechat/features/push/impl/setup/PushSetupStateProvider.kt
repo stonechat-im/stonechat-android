@@ -51,6 +51,11 @@ class PushSetupStateProvider : PreviewParameterProvider<PushSetupState> {
                 status = PushStatus.Active("ntfy", GatewayKind.Own("ntfy.sh")),
                 distributor = aNtfy,
             ),
+            // 8: registered through the public gateway (the third step says so).
+            aPushSetupState(
+                status = PushStatus.Active("ntfy", GatewayKind.Public("matrix.gateway.unifiedpush.org")),
+                distributor = aNtfy,
+            ),
         )
 }
 
@@ -85,6 +90,8 @@ class PushDeliveryCardStateProvider : PreviewParameterProvider<PushSetupState> {
             aPushSetupState(status = PushStatus.Active("ntfy", GatewayKind.Own("ntfy.sh")), distributor = aNtfy),
             // 8: the switch refused the public gateway, but the earlier pusher could not be removed.
             aPushSetupState(status = PushStatus.Problem(PushProblem.EarlierPusherNotRemoved), distributor = aNtfy, onlyOwnGateway = true),
+            // 9: Element's "Enable notifications for this device" is off.
+            aPushSetupState(status = PushStatus.Problem(PushProblem.NotificationsPaused), distributor = aNtfy),
         )
 }
 

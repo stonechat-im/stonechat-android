@@ -22,9 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import ca.gureet.stonechat.features.push.api.GatewayKind
 import ca.gureet.stonechat.features.push.api.PushStatus
 import ca.gureet.stonechat.features.push.impl.R
 import io.element.android.compound.theme.ElementTheme
@@ -87,7 +90,10 @@ fun PushSetupView(
                 actionTag = StonechatPushTestTag.CHOOSE,
                 onActionClick = {},
                 extraActions = state.distributorChoices.map { choice ->
-                    choice.name to { state.eventSink(PushSetupEvent.ChooseDistributor(choice.packageName)) }
+                    // One tag per app (Neon audit M14-14), so a test can tell the buttons apart.
+                    StepAction(choice.name, "${StonechatPushTestTag.CHOOSE}-${choice.packageName}") {
+                        state.eventSink(PushSetupEvent.ChooseDistributor(choice.packageName))
+                    }
                 },
             )
         } else {
@@ -112,6 +118,9 @@ fun PushSetupView(
                 if (gateway.isNtfyPublicServer) {
                     // Audit S1: ntfy keeps an existing subscription on its old server, so changing the default is not enough.
                     stringResource(R.string.stonechat_push_setup_server_move, gateway.host)
+                } else if (gateway is GatewayKind.Public) {
+                    // Neon audit M14-12: the public gateway is called what it is, as on the Delivery card.
+                    stringResource(R.string.stonechat_push_setup_server_public, gateway.host)
                 } else {
                     stringResource(R.string.stonechat_push_setup_server_using, gateway.host)
                 }
@@ -129,6 +138,8 @@ fun PushSetupView(
             actionInProgress = state.testResult == PushTestResult.Running,
             onActionClick = { state.eventSink(PushSetupEvent.SendTest) },
             result = state.testResult.text(),
+            // Only a test that arrived says what it proves (Neon audit M14-8).
+            note = stringResource(R.string.stonechat_push_test_scope).takeIf { state.testResult is PushTestResult.Arrived },
         )
         if (status !is PushStatus.Active && status != PushStatus.NotSetUp) {
             Text(
@@ -171,6 +182,9 @@ internal fun openActionText(distributor: DistributorApp): String =
         stringResource(R.string.stonechat_push_setup_open_other_action, distributor.name)
     }
 
+/** A further button under a step's text, with its own test tag. */
+private class StepAction(val text: String, val tag: String, val onClick: () -> Unit)
+
 /**
  * One step: a tick when [done] is true, an empty circle when false, nothing when null (an information row). The button sits
  * under the text.
@@ -185,7 +199,8 @@ private fun StepRow(
     onActionClick: () -> Unit,
     actionInProgress: Boolean = false,
     result: String? = null,
-    extraActions: List<Pair<String, () -> Unit>> = emptyList(),
+    note: String? = null,
+    extraActions: List<StepAction> = emptyList(),
 ) {
     Row(
         modifier = Modifier
@@ -195,17 +210,22 @@ private fun StepRow(
     ) {
         Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             when (done) {
+                // Neon audit M14-10: the state of a step is spoken, not only drawn.
                 true -> Icon(
                     imageVector = CompoundIcons.CheckCircleSolid(),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.stonechat_push_step_done),
                     tint = ElementTheme.colors.iconSuccessPrimary,
                 )
-                false -> Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(ElementTheme.colors.bgSubtlePrimary)
-                )
+                false -> {
+                    val notDone = stringResource(R.string.stonechat_push_step_todo)
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(ElementTheme.colors.bgSubtlePrimary)
+                            .semantics { contentDescription = notDone }
+                    )
+                }
                 null -> Icon(
                     imageVector = CompoundIcons.Info(),
                     contentDescription = null,
@@ -235,14 +255,14 @@ private fun StepRow(
                         .stonechatPushTestTag(actionTag),
                 )
             }
-            extraActions.forEach { (text, onClick) ->
+            extraActions.forEach { extra ->
                 OutlinedButton(
-                    text = text,
-                    onClick = onClick,
+                    text = extra.text,
+                    onClick = extra.onClick,
                     size = ButtonSize.Small,
                     modifier = Modifier
                         .padding(top = 4.dp)
-                        .stonechatPushTestTag(actionTag),
+                        .stonechatPushTestTag(extra.tag),
                 )
             }
             if (result != null) {
@@ -252,13 +272,20 @@ private fun StepRow(
                     color = ElementTheme.colors.textPrimary,
                 )
             }
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
         }
     }
 }
 
 /**
- * Images 0 to 7: nothing done, permission done, ntfy installed, everything done with a result, test failed, a problem, two apps
- * to choose from, registered through ntfy.sh.
+ * Images 0 to 8: nothing done, permission done, ntfy installed, everything done with a result, test failed, a problem, two apps
+ * to choose from, registered through ntfy.sh, registered through the public gateway.
  */
 @PreviewsDayNight
 @Composable
