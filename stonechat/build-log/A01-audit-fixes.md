@@ -1,8 +1,8 @@
 # A01 Fixes for Neon audit A01 (M8a to M11)
 
-Status: in progress
+Status: done
 Date: 2026-12-14
-Branch and pull request: `claude/project-thread-fud5fa`, pull request to follow
+Branch and pull request: `claude/project-thread-fud5fa`, pull request #23 (left open for the owner)
 Upstream base: Element X v26.11.1 (`stonechat` at `09f0bd58`, M14)
 
 ## Result
@@ -40,9 +40,22 @@ Audit A01 (Neon's audit of pull requests #12 to #16, M8a to M11, made at `4d4f00
 
 ## How it was verified
 
-Nothing has run yet. This section is filled in from the pull request's checks.
+The workflow `Stonechat build` ran four times on this branch. The results below are those of the last run, on `e35d6fcb0` (every file of the change; the commit after it only edits this log and `BUILD_LOG.md`, and runs the checks again).
 
-Not verified: a phone; any of the smoke flows' changes (they run only in the pull request's smoke job).
+- Build fdroid debug APK: green. The debug build, and every unit-test step:
+  - networks 432 tests, 6 skipped (they were skipped before); inbox 107 (`InboxPresenterTest` 27, `InboxSmallListsTest` 11, `InboxRoomActionsTest` 9, `InboxSearchPresenterTest` 7, `RequestsPresenterTest` 2, the rest as before); login 25 (the new `StonechatWelcomeScaffoldTest` 11, Element's `OnboardingViewTest` 14); text composer 4 (`TextComposerEndButtonTest`); Element's messages tests of the files edited 135, 1 skipped (`TimelineViewTest`, which skips one test of its own), none failed: `PinnedMessagesListViewTest` 3, `ActionListPresenterTest` 36, `MessageComposerPresenterTest` and the voice message composer's 82, `TimelineViewTest` 12, `DefaultMessagesEntryPointTest` 2. The chat screen step (`ActionLookTest`, `ChatNetworkLabelTest`, `MessagesPresenterTest`) passed; its table is not in the summary because the later step ran the same module and the summary lists the last run of a module.
+- Render the networks previews: green, 324 images rendered, which include the three new picker states. They are not committed, because builders cannot download artifacts and the `publish-previews` job runs only for `m/NN-slug` branches. The Director cannot compare these images with the mockups from this branch.
+- Networks code against the rig: green.
+- Emulator smoke test: green, `=== result: exit 0, only-invited user: passed`. Every flow passed on its first attempt, for both users: `01_signin` (with the new welcome name and tagline checks, the picker with its Dummy tile, its Done button tapped), `02_firstrun`, `03_home`, `04_open_chat`, `06_networks`, `07_chips`, `08_requests` (with the new list tag), `09_search` (with the new no-match query), `10_row_actions`, `16_push_status`, `12_form_login_error`, `11_form_login`, `13_appearance`, `13b_appearance_coral`, `14_privacy`, `14b_privacy_hide_off`, `15_app_lock`, then for the invited-only user `01_signin`, `02_firstrun` and `05_invitee_auto_join`; the secure flag and launcher alias checks passed.
+
+Not verified:
+
+- Nothing ran on a phone. Every claim about how a screen looks or behaves comes from unit tests, previews that were rendered but not looked at, or the smoke flows' element dump.
+- The scroll of the welcome and empty screens, the picker's spinner and stale notice, the larger touch targets, the keyboard insets of the search results, and the light scrim have only a unit or preview test, if any; none was seen at a large font size or in a small window.
+- A01-10's flick sensitivity, A01-14's hint in the rich editor (Compose cannot see the `EditText`'s hint, so there is no test of it), and the thread view's sheet.
+- `03_home`'s favourite chat is still found by name only.
+
+What the first three runs found (all fixed, none in the code of the app): two test files did not compile (the request list's test called a method the data source does not have; a second use of `activity!!` in one test lambda did not compile, which a helper function avoids); one new test waited for a state that had already come; the smoke flow of the first run required the picker in `02_firstrun`, where the runner has restarted the app and marked the prompt shown, so the check moved to `01_signin`; a scoped Muted check could not match, as the description is its own node; and a screenshot in `01_signin` failed because the window is secure until the runner stores a setting.
 
 ## Changes
 
