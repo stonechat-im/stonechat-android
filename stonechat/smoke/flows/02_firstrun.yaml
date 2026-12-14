@@ -72,6 +72,16 @@ appId: ca.gureet.stonechat.debug
 # Round 2 showed Element's "No distributors available" error dialog here. M14 removed it (the push status shows in the
 # inbox banner and in Settings), so nothing is dismissed here any more.
 # M9: the first time the inbox opens, "Choose your networks" opens over it. Check it shows the rig's bridge, then skip it.
+# Audit A01-2: a fresh sign-in must open it, so the first attempt requires it: a first-run prompt that is broken or gone
+# fails here, and does not pass for the inbox's "Search". Only the retry after an ANR (run_on_emulator.sh sets
+# SMOKE_FIRSTRUN_RETRY=1) may find the inbox alone, because the app marked the prompt shown before it was restarted.
+- runFlow:
+    when:
+      true: ${SMOKE_FIRSTRUN_RETRY != '1'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Choose your networks"
+          timeout: 120000
 - extendedWaitUntil:
     visible: "Choose your networks|Search"
     timeout: 120000
@@ -89,13 +99,14 @@ appId: ca.gureet.stonechat.debug
           timeout: 90000
       - takeScreenshot: build/maestro/020-ChooseNetworks
       # M11: whether the bridge already counts as connected when the picker is read varies with timing (and a retry after
-      # an ANR always finds it connected), so the button is "Skip for now" or "Done". Either leaves the picker.
+      # an ANR always finds it connected), so the button is "Skip for now" or "Done". Audit A01-2: one of the two must be
+      # there, and is tapped. Neither being optional, a picker with no way out fails here.
+      - extendedWaitUntil:
+          visible:
+            id: "stonechat-picker-(skip|done)"
+          timeout: 20000
       - tapOn:
-          id: "stonechat-picker-skip"
-          optional: true
-      - tapOn:
-          id: "stonechat-picker-done"
-          optional: true
+          id: "stonechat-picker-(skip|done)"
       - extendedWaitUntil:
           visible:
             id: "stonechat-inbox-search"

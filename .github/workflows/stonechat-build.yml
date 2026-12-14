@@ -124,6 +124,15 @@ jobs:
           ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --stacktrace --no-configuration-cache
           ./gradlew :appnav:testDebugUnitTest --tests '*LoggedInPresenterTest*' --stacktrace --no-configuration-cache
           ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*NotificationSettingsViewTest*' --stacktrace --no-configuration-cache
+      # Audit A01: the Element files the audit fixes edited, with the Element tests that draw them: the first account's welcome
+      # screen against Element's onboarding view tests, the pinned messages list (it opens the edited action sheet), the timeline
+      # and the composer. Stonechat's own login tests run with them. MessagesViewTest is run by the Neon M13 to M15 audit fixes' step.
+      - name: Unit tests of the files the A01 audit fixes edited (login, textcomposer, messages)
+        if: ${{ !cancelled() }}
+        run: |
+          ./gradlew :features:login:impl:testDebugUnitTest --tests '*OnboardingViewTest*' --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:textcomposer:impl:testDebugUnitTest --tests '*TextComposerEndButtonTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:messages:impl:testDebugUnitTest --tests '*PinnedMessagesListViewTest*' --tests '*ActionListPresenterTest*' --tests '*MessageComposerPresenterTest*' --tests '*TimelineViewTest*' --tests '*DefaultMessagesEntryPointTest*' --stacktrace --no-configuration-cache
       # M6: the window and splash colours are XML and cannot read the Kotlin palette, so check them against the palette file.
       # M13a: the dark splash must equal StonechatGraphite.canvas and the light one StonechatStone.canvas (the app follows the user's theme).
       - name: Check the splash colours equal the canvas
@@ -162,6 +171,10 @@ jobs:
           python3 -I stonechat/scripts/junit_summary.py libraries/designsystem --failures | tee -a "$GITHUB_STEP_SUMMARY"
           # M5: also print the inbox counts to the log, which a builder can read.
           python3 -I stonechat/scripts/junit_summary.py features/inbox --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          # Audit A01: login, the composer and the chat screen.
+          python3 -I stonechat/scripts/junit_summary.py features/login --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I stonechat/scripts/junit_summary.py libraries/textcomposer --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I stonechat/scripts/junit_summary.py features/messages --failures | tee -a "$GITHUB_STEP_SUMMARY"
           # M14: push.
           python3 -I stonechat/scripts/junit_summary.py features/push --failures | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I stonechat/scripts/junit_summary.py libraries/pushproviders --failures | tee -a "$GITHUB_STEP_SUMMARY"
@@ -177,6 +190,9 @@ jobs:
             features/preferences/impl/build/test-results/
             libraries/compound/build/test-results/
             features/inbox/impl/build/test-results/
+            features/login/impl/build/test-results/
+            libraries/textcomposer/impl/build/test-results/
+            features/messages/impl/build/test-results/
             features/appearance/impl/build/test-results/
             libraries/designsystem/build/test-results/
             features/privacy/*/build/test-results/

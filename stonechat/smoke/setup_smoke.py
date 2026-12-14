@@ -204,6 +204,9 @@ def main():
     lines.append(f"SMOKE_REQUEST_CHAT={regex_escape(request_name)}")
     # M8b: typed into the search field as it is (not a pattern), so it is not escaped.
     fragment = search_fragment(chat_names)
+    if not fragment:
+        # Audit A01-25: 09_search skips its results block when this is empty, and would pass without searching.
+        raise RigFailure(f"no search fragment: the first chat's name {chat_names[0]!r} has no part the other chats' names lack")
     lines.append(f"SMOKE_SEARCH_FRAGMENT={fragment}")
     say(f"search fragment for the first chat: {fragment!r}")
     if args.with_invitee:
@@ -213,7 +216,10 @@ def main():
         lines.append(f"SMOKE_INVITEE_SPACE_NAME={regex_escape(space_name)}")
         # M5: one of the invitee's chats by name (empty when no invite named it), for 05_invitee_auto_join.
         named = [n for n in invitee_chat_names if n]
-        lines.append(f"SMOKE_INVITEE_CHAT1={regex_escape(named[0]) if named else ''}")
+        if not named:
+            # Audit A01-25: 05_invitee_auto_join skips its checks of the joined chats when this is empty.
+            raise RigFailure("no invite named a chat: the invitee's chats cannot be checked")
+        lines.append(f"SMOKE_INVITEE_CHAT1={regex_escape(named[0])}")
     with open(args.out, "w") as fh:
         fh.write("\n".join(lines) + "\n")
     os.chmod(args.out, 0o600)

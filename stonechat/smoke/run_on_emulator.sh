@@ -65,7 +65,8 @@ run_flows() { # run_flows label flows...  (extra env, such as another username, 
   for f in "$@"; do
     echo
     echo "=== [$label] flow $f"
-    "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
+    # Audit A01-2: 02_firstrun requires the first-run picker on this first attempt, not on the retry below.
+    "$MAESTRO" test "${RUN_ENV[@]}" -e "SMOKE_FIRSTRUN_RETRY=0" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
     rc=$?
     dump_screen "$label-$f"
     if [ $rc -ne 0 ] && [ "$f" = 02_firstrun ]; then
@@ -77,7 +78,7 @@ run_flows() { # run_flows label flows...  (extra env, such as another username, 
       sleep 5
       adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
       sleep 20
-      "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$f.yaml"
+      "$MAESTRO" test "${RUN_ENV[@]}" -e "SMOKE_FIRSTRUN_RETRY=1" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$f.yaml"
       rc=$?
       dump_screen "$label-$f-retry"
     fi

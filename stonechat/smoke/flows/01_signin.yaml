@@ -23,6 +23,9 @@ appId: ca.gureet.stonechat.debug
 - extendedWaitUntil:
     visible: "Continue"
     timeout: 60000
+# Audit A01-25: "Continue" is also on Element's own welcome page, so check the screen is Stonechat's: its name and tagline.
+- assertVisible: "Stonechat"
+- assertVisible: "All your chats in one inbox.*"
 - tapOn: "Continue"
 # Account provider screen: a text field, which defaults the scheme to https unless one is typed.
 - extendedWaitUntil:

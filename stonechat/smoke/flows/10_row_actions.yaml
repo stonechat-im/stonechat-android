@@ -61,10 +61,11 @@ appId: ca.gureet.stonechat.debug
           notVisible:
             id: "stonechat-inbox-row-menu-read"
           timeout: 20000
-      # The row's node merges its icons' descriptions, so match "Muted" inside a longer description.
+      # The row's node merges its icons' descriptions, so match "Muted" inside a longer description. Audit A01-25: the
+      # description is the muted chat's own, and not another row's.
       - extendedWaitUntil:
           visible:
-            text: ".*Muted.*"
+            text: ".*${SMOKE_CHAT2}.*Muted.*|.*Muted.*${SMOKE_CHAT2}.*"
           timeout: 30000
       - takeScreenshot: build/maestro/102-Muted
       - longPressOn: ${SMOKE_CHAT2}
