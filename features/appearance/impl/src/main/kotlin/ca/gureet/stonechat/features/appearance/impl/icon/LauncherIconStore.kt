@@ -9,6 +9,7 @@ package ca.gureet.stonechat.features.appearance.impl.icon
 
 import android.content.Context
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIconStore.Companion.PREFERENCES_NAME
+import timber.log.Timber
 
 /**
  * M13a: the stored launcher icon choice, one string in a small SharedPreferences file ([PREFERENCES_NAME]). It is read synchronously
@@ -19,8 +20,14 @@ class LauncherIconStore(context: Context) {
 
     fun get(): LauncherIcon = LauncherIcon.fromName(preferences.getString(KEY_ICON, null))
 
+    /**
+     * Written before the aliases change, and written to disk at once (Neon audit M13-9): `apply()` writes in the background, and
+     * switching the launcher alias can end the process, so the next start would find the old choice and undo the switch.
+     */
     fun set(icon: LauncherIcon) {
-        preferences.edit().putString(KEY_ICON, icon.name).apply()
+        if (!preferences.edit().putString(KEY_ICON, icon.name).commit()) {
+            Timber.w("The launcher icon choice could not be stored")
+        }
     }
 
     companion object {

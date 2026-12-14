@@ -22,24 +22,37 @@ import okhttp3.logging.HttpLoggingInterceptor.Level
 
 /**
  * HTTP logging interceptor that decides whether to display the HTTP logs or not based on the current log level.
+ *
+ * STONECHAT (M14 Neon audit M14-1): this is one instance for every request of the app, on many threads. It used to set the shared
+ * [HttpLoggingInterceptor.level] before each request, so a request that logs bodies could run in between and make the
+ * interceptor of a push gateway request log its body, which holds the UnifiedPush endpoint (a secret). Nothing is set per request
+ * any more: [loggingInterceptor] always logs bodies, and a second interceptor that always logs headers only serves the requests
+ * whose bodies must not be logged.
  */
 @Inject
 @SingleIn(AppScope::class)
 class DynamicHttpLoggingInterceptor(
     private val appPreferencesStore: AppPreferencesStore,
     private val loggingInterceptor: HttpLoggingInterceptor,
-) : Interceptor by loggingInterceptor {
+) : Interceptor {
+    private val headersOnlyInterceptor = HttpLoggingInterceptor(FormattedJsonHttpLogger(Level.HEADERS)).apply { level = Level.HEADERS }
+
+    init {
+        loggingInterceptor.level = Level.BODY
+    }
+
     override fun intercept(chain: Interceptor.Chain): Response {
         // This is called in a separate thread, so calling `runBlocking` here should be fine, it should be also instant after the value is cached
         val logLevel = runBlocking { appPreferencesStore.getTracingLogLevelFlow().first() }
+        if (logLevel < LogLevel.DEBUG) return chain.proceed(chain.request())
         // If the request body is binary, we log only the headers to avoid logging binary data
         val isBinaryBody = chain.request().headers["Content-Type"] == MimeTypes.OctetStream
         // STONECHAT (M14 audit S3): a push gateway request and its answer carry the UnifiedPush endpoint (a secret); headers only.
         val isPushGatewayRequest = chain.request().url.encodedPath.endsWith("/_matrix/push/v1/notify")
-        loggingInterceptor.level = when {
-            logLevel >= LogLevel.DEBUG -> if (isBinaryBody || isPushGatewayRequest) Level.HEADERS else Level.BODY
-            else -> Level.NONE
+        return if (isBinaryBody || isPushGatewayRequest) {
+            headersOnlyInterceptor.intercept(chain)
+        } else {
+            loggingInterceptor.intercept(chain)
         }
-        return loggingInterceptor.intercept(chain)
     }
 }

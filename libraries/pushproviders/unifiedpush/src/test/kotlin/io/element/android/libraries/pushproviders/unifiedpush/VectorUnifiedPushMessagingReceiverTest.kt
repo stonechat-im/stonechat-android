@@ -97,9 +97,8 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                         clientSecret = A_SECRET
                     )
                 ),
-                value(
-                    UnifiedPushConfig.NAME + " - " + A_SECRET
-                )
+                // STONECHAT (M14 Neon audit M14-11): the instance is the client secret, and the provider info is shown in Push history.
+                value(UnifiedPushConfig.NAME)
             )
     }
 
@@ -177,6 +176,8 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         val storePushGatewayResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val storeUpEndpointResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val unifiedPushStore = FakeUnifiedPushStore(
+            getEndpointResult = { null },
+            getPushGatewayResult = { null },
             storePushGatewayResult = storePushGatewayResult,
             storeUpEndpointResult = storeUpEndpointResult,
         )
@@ -220,6 +221,8 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
         val storePushGatewayResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val storeUpEndpointResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
         val unifiedPushStore = FakeUnifiedPushStore(
+            getEndpointResult = { null },
+            getPushGatewayResult = { null },
             storePushGatewayResult = storePushGatewayResult,
             storeUpEndpointResult = storeUpEndpointResult,
         )
@@ -249,11 +252,126 @@ class VectorUnifiedPushMessagingReceiverTest : RobolectricTest() {
                 )
             )
         }
+        // STONECHAT (M14 Neon audit M14-3): the gateway stored before the registration (none here) is put back.
         storePushGatewayResult.assertions()
-            .isCalledOnce()
-            .with(value(A_SECRET), value("aGatewayUrl"))
+            .isCalledExactly(2)
+            .withSequence(
+                listOf(value(A_SECRET), value("aGatewayUrl")),
+                listOf(value(A_SECRET), value(null)),
+            )
         storeUpEndpointResult.assertions()
             .isNeverCalled()
+    }
+
+    // STONECHAT (M14 Neon audit M14-3): a failed registration leaves the gateway of the pusher registered earlier in place.
+    @Test
+    fun `onNewEndpoint, if registration fails, the gateway stored earlier is put back`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val storePushGatewayResult = lambdaRecorder<String, String?, Unit> { _, _ -> }
+        val unifiedPushStore = FakeUnifiedPushStore(
+            getEndpointResult = { "anEarlierEndpoint" },
+            getPushGatewayResult = { "anEarlierGateway" },
+            storePushGatewayResult = storePushGatewayResult,
+            storeUpEndpointResult = { _, _ -> },
+        )
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            unifiedPushStore = unifiedPushStore,
+            unifiedPushGatewayResolver = FakeUnifiedPushGatewayResolver(
+                getGatewayResult = { UnifiedPushGatewayResolverResult.Success("aGateway") }
+            ),
+            unifiedPushGatewayUrlResolver = FakeUnifiedPushGatewayUrlResolver(
+                resolveResult = { _, _ -> "aGatewayUrl" }
+            ),
+            endpointRegistrationHandler = endpointRegistrationHandler,
+            unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(
+                handleResult = { _, _, _ -> Result.failure(AN_EXCEPTION) }
+            ),
+            // The earlier endpoint cannot be removed (offline), so its gateway is still the one stored.
+            stonechatEarlierPusherRemover = { Result.failure(AN_EXCEPTION) },
+        )
+        endpointRegistrationHandler.state.test {
+            vectorUnifiedPushMessagingReceiver.onNewEndpoint(context, aPushEndpoint("aNewEndpoint"), A_SECRET)
+            advanceUntilIdle()
+            awaitItem()
+        }
+        storePushGatewayResult.assertions()
+            .isCalledExactly(2)
+            .withSequence(
+                listOf(value(A_SECRET), value("aGatewayUrl")),
+                listOf(value(A_SECRET), value("anEarlierGateway")),
+            )
+    }
+
+    // STONECHAT (M14 Neon audit M14-4): a new endpoint that replaces a different one removes the earlier pusher first.
+    @Test
+    fun `onNewEndpoint with a different endpoint than the stored one removes the earlier pusher first`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val removed = mutableListOf<String>()
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { "anEarlierEndpoint" },
+                getPushGatewayResult = { null },
+                storePushGatewayResult = { _, _ -> },
+                storeUpEndpointResult = { _, _ -> },
+            ),
+            unifiedPushGatewayResolver = FakeUnifiedPushGatewayResolver(
+                getGatewayResult = { UnifiedPushGatewayResolverResult.Success("aGateway") }
+            ),
+            unifiedPushGatewayUrlResolver = FakeUnifiedPushGatewayUrlResolver(
+                resolveResult = { _, _ -> "aGatewayUrl" }
+            ),
+            endpointRegistrationHandler = endpointRegistrationHandler,
+            unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(
+                handleResult = { _, _, _ -> Result.success(Unit) }
+            ),
+            stonechatEarlierPusherRemover = { clientSecret ->
+                removed += clientSecret
+                Result.success(Unit)
+            },
+        )
+        endpointRegistrationHandler.state.test {
+            vectorUnifiedPushMessagingReceiver.onNewEndpoint(context, aPushEndpoint("aNewEndpoint"), A_SECRET)
+            advanceUntilIdle()
+            assertThat(awaitItem().result.isSuccess).isTrue()
+        }
+        assertThat(removed).containsExactly(A_SECRET)
+    }
+
+    @Test
+    fun `onNewEndpoint with the endpoint that is already stored removes nothing`() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val removed = mutableListOf<String>()
+        val endpointRegistrationHandler = EndpointRegistrationHandler()
+        val vectorUnifiedPushMessagingReceiver = createVectorUnifiedPushMessagingReceiver(
+            unifiedPushStore = FakeUnifiedPushStore(
+                getEndpointResult = { "anEndpoint" },
+                getPushGatewayResult = { "aGatewayUrl" },
+                storePushGatewayResult = { _, _ -> },
+                storeUpEndpointResult = { _, _ -> },
+            ),
+            unifiedPushGatewayResolver = FakeUnifiedPushGatewayResolver(
+                getGatewayResult = { UnifiedPushGatewayResolverResult.Success("aGateway") }
+            ),
+            unifiedPushGatewayUrlResolver = FakeUnifiedPushGatewayUrlResolver(
+                resolveResult = { _, _ -> "aGatewayUrl" }
+            ),
+            endpointRegistrationHandler = endpointRegistrationHandler,
+            unifiedPushNewGatewayHandler = FakeUnifiedPushNewGatewayHandler(
+                handleResult = { _, _, _ -> Result.success(Unit) }
+            ),
+            stonechatEarlierPusherRemover = { clientSecret ->
+                removed += clientSecret
+                Result.success(Unit)
+            },
+        )
+        endpointRegistrationHandler.state.test {
+            vectorUnifiedPushMessagingReceiver.onNewEndpoint(context, aPushEndpoint("anEndpoint"), A_SECRET)
+            advanceUntilIdle()
+            assertThat(awaitItem().result.isSuccess).isTrue()
+        }
+        assertThat(removed).isEmpty()
     }
 
     // STONECHAT (M14): with "Never use the public gateway" on, an endpoint without a Matrix gateway is refused, nothing new is

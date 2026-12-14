@@ -378,7 +378,7 @@ class InboxPresenterTest {
     }
 
     @Test
-    fun `M14 - the push banner shows after the recovery banner, and closing it lasts for the session`() = runTest {
+    fun `M14 - the push banner shows after the recovery banner, closing it lasts for that kind, and another kind shows`() = runTest {
         val encryptionService = FakeEncryptionService()
         val pushStatusService = FakePushStatusService(initialBanner = PushBanner.NotSetUp)
         createPresenter(
@@ -397,8 +397,9 @@ class InboxPresenterTest {
             state.eventSink(InboxEvent.BannerAction(InboxBanner.PUSH_DISTRIBUTOR_GONE))
             state.eventSink(InboxEvent.DismissBanner(InboxBanner.PUSH_DISTRIBUTOR_GONE))
             consumeItemsUntilPredicate { it.banner == InboxBanner.FULL_SCREEN_INTENT }
+            // Neon audit M14-13: closing one kind of push banner does not hide a different problem that comes later.
             pushStatusService.banner.value = PushBanner.NotificationsOff
-            assertThat(consumeItemsUntilTimeout().none { it.banner?.isPush == true }).isTrue()
+            consumeItemsUntilPredicate { it.banner == InboxBanner.PUSH_NOTIFICATIONS_OFF }
             cancelAndIgnoreRemainingEvents()
         }
     }

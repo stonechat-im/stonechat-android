@@ -72,14 +72,15 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
             if (pushData == null) {
                 Timber.tag(loggerTag.value).w("Invalid data received from UnifiedPush")
                 pushHandler.handleInvalid(
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                    // STONECHAT (M14 Neon audit M14-11): the instance is the client secret; it is not recorded in Push history.
+                    providerInfo = UnifiedPushConfig.NAME,
                     data = String(message.content),
                 )
                 fetchPushForegroundServiceManager.stop()
             } else {
                 val handled = pushHandler.handle(
                     pushData = pushData,
-                    providerInfo = "${UnifiedPushConfig.NAME} - $instance",
+                    providerInfo = UnifiedPushConfig.NAME,
                 )
 
                 // If we failed to handle the push, we should stop the foreground service early to avoid keeping the device awake for too long.
@@ -106,10 +107,17 @@ class VectorUnifiedPushMessagingReceiver : MessagingReceiver() {
                 return@launch
             }
             val gateway = unifiedPushGatewayUrlResolver.resolve(gatewayResult, instance)
+            // STONECHAT (M14 Neon audit M14-4): a different earlier endpoint (ntfy reinstalled) has its pusher removed first, or
+            // it stays on the homeserver, sending to the abandoned topic.
+            stonechatOwnGatewayGuard.unsetReplacedEndpoint(instance, endpoint.url)
+            // STONECHAT (M14 Neon audit M14-3): the gateway stored before this registration is put back if it fails, so a failed
+            // switch to an own server does not leave that server's host recorded as the gateway of the pusher still registered.
+            val earlierGateway = unifiedPushStore.getPushGateway(instance)
             unifiedPushStore.storePushGateway(instance, gateway)
             val result = newGatewayHandler.handle(endpoint.url, gateway, instance)
                 .onFailure {
                     Timber.tag(loggerTag.value).e(it, "Failed to handle new gateway")
+                    unifiedPushStore.storePushGateway(instance, earlierGateway)
                 }
                 .onSuccess {
                     unifiedPushStore.storeUpEndpoint(instance, endpoint.url)

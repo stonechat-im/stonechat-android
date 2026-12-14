@@ -37,9 +37,73 @@ class StonechatOwnGatewayGuardTest {
     )
 
     @Test
-    fun `the endpoint's own gateway is never refused`() = runTest {
+    fun `the endpoint's own gateway is not refused`() = runTest {
         assertThat(guard(onlyOwn = true).refusal(UnifiedPushGatewayResolverResult.Success(OWN_GATEWAY), SECRET)).isNull()
         assertThat(guard(onlyOwn = false).refusal(UnifiedPushGatewayResolverResult.Success(OWN_GATEWAY), SECRET)).isNull()
+    }
+
+    @Test
+    fun `an endpoint on the public gateway itself is refused when the switch is on, and removes the earlier pusher`() = runTest {
+        // Neon M14-3.1: a distributor can hand out an endpoint on the public gateway, and discovery then succeeds.
+        assertThat(guard(onlyOwn = true).refusal(UnifiedPushGatewayResolverResult.Success(PUBLIC_GATEWAY), SECRET))
+            .isInstanceOf(NoOwnGatewayException::class.java)
+        assertThat(removed).containsExactly(SECRET)
+    }
+
+    @Test
+    fun `an endpoint on the public gateway is accepted when the switch is off`() = runTest {
+        assertThat(guard(onlyOwn = false).refusal(UnifiedPushGatewayResolverResult.Success(PUBLIC_GATEWAY), SECRET)).isNull()
+        assertThat(removed).isEmpty()
+    }
+
+    @Test
+    fun `the public gateway is recognised with a trailing dot, upper case letters and its default port`() = runTest {
+        // Neon M14-3.2.
+        val variants = listOf(
+            "https://matrix.gateway.unifiedpush.org./_matrix/push/v1/notify",
+            "https://MATRIX.Gateway.UnifiedPush.org/_matrix/push/v1/notify",
+            "https://matrix.gateway.unifiedpush.org:443/_matrix/push/v1/notify",
+        )
+        for (variant in variants) {
+            assertThat(guard(onlyOwn = true).refusal(UnifiedPushGatewayResolverResult.Success(variant), SECRET))
+                .isInstanceOf(NoOwnGatewayException::class.java)
+        }
+    }
+
+    @Test
+    fun `an unreachable push server keeps an earlier own gateway only on the same port`() = runTest {
+        val earlier = "https://ntfy.example.org:8443/_matrix/push/v1/notify"
+        assertThat(guard(onlyOwn = true, earlierGateway = earlier).refusal(UnifiedPushGatewayResolverResult.Error(earlier), SECRET)).isNull()
+        assertThat(
+            guard(onlyOwn = true, earlierGateway = earlier)
+                .refusal(UnifiedPushGatewayResolverResult.Error("https://ntfy.example.org:9443/_matrix/push/v1/notify"), SECRET)
+        ).isInstanceOf(OwnGatewayUnreachableException::class.java)
+        assertThat(
+            guard(onlyOwn = true, earlierGateway = earlier)
+                .refusal(UnifiedPushGatewayResolverResult.Error(OWN_GATEWAY), SECRET)
+        ).isInstanceOf(OwnGatewayUnreachableException::class.java)
+    }
+
+    @Test
+    fun `a stored public gateway is removed when the switch is turned on, without a new endpoint`() = runTest {
+        // Neon M14-3.3.
+        assertThat(guard(onlyOwn = true, earlierGateway = PUBLIC_GATEWAY).refuseStoredPublicGateway(SECRET))
+            .isInstanceOf(NoOwnGatewayException::class.java)
+        assertThat(removed).containsExactly(SECRET)
+    }
+
+    @Test
+    fun `a stored public gateway that cannot be removed says so`() = runTest {
+        val refusal = guard(onlyOwn = true, earlierGateway = PUBLIC_GATEWAY, removal = Result.failure(IllegalStateException("offline")))
+            .refuseStoredPublicGateway(SECRET)
+        assertThat(refusal).isInstanceOf(EarlierPusherNotRemovedException::class.java)
+    }
+
+    @Test
+    fun `a stored own gateway, or none, is left alone when the switch is turned on`() = runTest {
+        assertThat(guard(onlyOwn = true, earlierGateway = OWN_GATEWAY).refuseStoredPublicGateway(SECRET)).isNull()
+        assertThat(guard(onlyOwn = true, earlierGateway = null).refuseStoredPublicGateway(SECRET)).isNull()
+        assertThat(removed).isEmpty()
     }
 
     @Test
@@ -109,6 +173,9 @@ class StonechatOwnGatewayGuardTest {
     fun `the host is all that is kept of an endpoint`() {
         assertThat(StonechatEndpointHost.of("https://ntfy.example.org/upAbCdEf123?up=1")).isEqualTo("ntfy.example.org")
         assertThat(StonechatEndpointHost.of("https://ntfy.example.org:8443/upAbCdEf123")).isEqualTo("ntfy.example.org")
+        assertThat(StonechatEndpointHost.of("https://Ntfy.Example.org./upAbCdEf123")).isEqualTo("ntfy.example.org")
+        // The resolver parses with java.net.URL, so a name java.net.URI cannot parse is still a host (Neon audit M14-6).
+        assertThat(StonechatEndpointHost.of("https://ntfy_server.example.org/upAbCdEf123")).isEqualTo("ntfy_server.example.org")
         assertThat(StonechatEndpointHost.of("not a url")).isEqualTo(StonechatEndpointHost.UNKNOWN)
         assertThat(StonechatEndpointHost.of("")).isEqualTo(StonechatEndpointHost.UNKNOWN)
     }

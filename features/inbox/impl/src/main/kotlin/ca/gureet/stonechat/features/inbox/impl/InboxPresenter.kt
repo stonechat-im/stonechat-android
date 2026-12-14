@@ -166,14 +166,19 @@ class InboxPresenter(
         val batteryOptimizationState = batteryOptimizationPresenter.present()
         // M14: closing the push banner lasts for the session, as the recovery banners' does. "Not now" is the push status's.
         val pushBanner by remember { pushStatusService.banner }.collectAsState(initial = null as PushBanner?)
-        var pushBannerDismissed by rememberSaveable { mutableStateOf(false) }
+        // Neon audit M14-13: what was closed is the kind of banner, by name. Another kind shows, and so does the same one again
+        // once the status has been fine in between.
+        var dismissedPushBanner by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(pushBanner) {
+            if (pushBanner == null) dismissedPushBanner = null
+        }
         val banner = InboxBanners.pick(
             isOnline = isOnline,
             recoveryState = recoveryState,
             securityBannerDismissed = securityBannerDismissed,
             showFullScreenIntentBanner = fullScreenIntentPermissionsState.shouldDisplayBanner,
             showBatteryOptimizationBanner = batteryOptimizationState.shouldDisplayBanner,
-            pushBanner = pushBanner.takeUnless { pushBannerDismissed },
+            pushBanner = pushBanner?.takeUnless { it.name == dismissedPushBanner },
         )
 
         // M7: the long-press sheet. M8a: also from the favourites grid.
@@ -251,7 +256,7 @@ class InboxPresenter(
                         InboxBanner.BATTERY_OPTIMIZATION -> batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
                         InboxBanner.PUSH_NOT_SET_UP,
                         InboxBanner.PUSH_NOTIFICATIONS_OFF,
-                        InboxBanner.PUSH_DISTRIBUTOR_GONE -> pushBannerDismissed = true
+                        InboxBanner.PUSH_DISTRIBUTOR_GONE -> dismissedPushBanner = pushBanner?.name
                     }
                 }
                 is InboxEvent.BannerAction -> when (event.banner) {

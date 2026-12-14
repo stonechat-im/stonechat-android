@@ -13,6 +13,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -44,6 +47,37 @@ class StonechatLockCoverTest : RobolectricTest() {
         onNodeWithTag(UNDER).performClick()
         assertThat(clicks).isEqualTo(1)
     }
+
+    // Neon audit M13-2: under the cover the screen is not in the semantics tree, so nothing finds it or acts on it.
+    @Test
+    fun `audit M13-2 - while covered the screen under the cover has no semantics`() = runAndroidComposeUiTest {
+        setGuard(covered = true, onUnderClick = {})
+        onNodeWithTag(STONECHAT_LOCK_COVER_TEST_TAG).assertExists()
+        onNodeWithTag(UNDER).assertDoesNotExist()
+    }
+
+    @Test
+    fun `not covered the screen is there, and takes touches`() = runAndroidComposeUiTest {
+        var clicks = 0
+        setGuard(covered = false, onUnderClick = { clicks++ })
+        onNodeWithTag(STONECHAT_LOCK_COVER_TEST_TAG).assertDoesNotExist()
+        onNodeWithTag(UNDER).performClick()
+        assertThat(clicks).isEqualTo(1)
+    }
+
+    @Test
+    fun `the screen is there again once the cover is lifted`() = runAndroidComposeUiTest<ComponentActivity> {
+        var covered by mutableStateOf(true)
+        setContent {
+            StonechatLockGuardBox(covered = covered) {
+                Box(Modifier.fillMaxSize().testTag(UNDER))
+            }
+        }
+        onNodeWithTag(UNDER).assertDoesNotExist()
+        covered = false
+        waitForIdle()
+        onNodeWithTag(UNDER).assertExists()
+    }
 }
 
 private fun AndroidComposeUiTest<ComponentActivity>.setCover(isLocked: Boolean, onUnderClick: () -> Unit) {
@@ -56,6 +90,19 @@ private fun AndroidComposeUiTest<ComponentActivity>.setCover(isLocked: Boolean, 
                     .clickable(onClick = onUnderClick)
             )
             StonechatLockCoverBox(isLocked = isLocked)
+        }
+    }
+}
+
+private fun AndroidComposeUiTest<ComponentActivity>.setGuard(covered: Boolean, onUnderClick: () -> Unit) {
+    setContent {
+        StonechatLockGuardBox(covered = covered) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .testTag(UNDER)
+                    .clickable(onClick = onUnderClick)
+            )
         }
     }
 }

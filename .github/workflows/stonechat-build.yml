@@ -82,10 +82,13 @@ jobs:
       - name: Unit tests of the inbox modules
         if: ${{ !cancelled() }}
         run: ./gradlew :features:inbox:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-      # M10: the chat's network label, and Element's MessagesPresenterTest (its factory gained the room origins).
+      # M10: the chat's network label, and Element's MessagesPresenterTest (its factory gained the room origins). Neon audit M13-10: and the
+      # Element view tests of the screens whose hidden entries are now parameters (MessagesViewTest, StartChatViewTest).
       - name: Unit tests of the chat screen (messages module)
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --stacktrace --no-configuration-cache
+        run: |
+          ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:startchat:impl:testDebugUnitTest --tests '*StartChatViewTest*' --stacktrace --no-configuration-cache
       # M4: the one Element test whose constructor call changed (PreferencesFlowNode gained the Networks entry point).
       - name: Unit test of the edited Element preferences module
         if: ${{ !cancelled() }}
@@ -114,14 +117,16 @@ jobs:
           ./gradlew :libraries:stonechatui:testDebugUnitTest --stacktrace --no-configuration-cache
           ./gradlew :features:preferences:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache
           ./gradlew :features:enterprise:impl-foss:testDebugUnitTest --tests '*DefaultSessionEnterpriseServiceTest*' --stacktrace --no-configuration-cache
-      # M14: the push status module (calculator, store, failure kinds), the UnifiedPush receiver with Stonechat's own-gateway
-      # guard, Element's LoggedInPresenter (its registration result now goes to the push status) and Element's Notifications
+      # M14 (and its Neon audit fixes): the push status module (calculator, store, failure kinds, session, test button), the
+      # UnifiedPush receiver with Stonechat's own-gateway guard, the gateway resolver, the HTTP logging interceptor (a push
+      # gateway request is logged without its body), Element's LoggedInPresenter (its registration result now goes to the push status) and Element's Notifications
       # screen test (the view gained the Delivery card slot).
       - name: Unit tests of push through ntfy
         if: ${{ !cancelled() }}
         run: |
           ./gradlew :features:push:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --tests '*DefaultUnifiedPushGatewayResolverTest*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:network:testDebugUnitTest --stacktrace --no-configuration-cache
           ./gradlew :appnav:testDebugUnitTest --tests '*LoggedInPresenterTest*' --stacktrace --no-configuration-cache
           ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*NotificationSettingsViewTest*' --stacktrace --no-configuration-cache
       # M6: the window and splash colours are XML and cannot read the Kotlin palette, so check them against the palette file.
@@ -166,6 +171,10 @@ jobs:
           python3 -I stonechat/scripts/junit_summary.py features/push --failures | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I stonechat/scripts/junit_summary.py libraries/pushproviders --failures | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I stonechat/scripts/junit_summary.py appnav --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          # Neon audit fixes of M13 and M14: the HTTP logging interceptor, and the Element view tests of the chat and Start chat screens.
+          python3 -I stonechat/scripts/junit_summary.py libraries/network --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I stonechat/scripts/junit_summary.py features/startchat --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I stonechat/scripts/junit_summary.py features/messages --failures | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,6 +195,9 @@ jobs:
             features/push/impl/build/test-results/
             libraries/pushproviders/unifiedpush/build/test-results/
             appnav/build/test-results/
+            libraries/network/build/test-results/
+            features/startchat/impl/build/test-results/
+            features/messages/impl/build/test-results/
           if-no-files-found: warn
           retention-days: 30
 

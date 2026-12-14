@@ -448,6 +448,7 @@ class PreferencesFlowNode(
             }
             // STONECHAT (M14)
             NavTarget.PushSetup -> pushEntryPoint.createSetupNode(this, buildContext)
+            // STONECHAT (M13a): Settings > Appearance.
             NavTarget.Appearance -> {
                 appearanceEntryPoint.createNode(this, buildContext)
             }
