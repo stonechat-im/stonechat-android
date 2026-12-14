@@ -1,6 +1,6 @@
 # M14 Notifications through ntfy
 
-Status: done (audited twice; both rounds of audit fixes applied; the second round is in pull request 22)
+Status: done (audited twice; both rounds of audit fixes applied; the second round is in pull request 22, CI green, open for the owner)
 Date: 2026-12-10
 Branch and pull request: `m/14-push-ntfy`, pull request 20 into `stonechat`
 Upstream base: Element X v26.11.1 (unchanged); started on M13b's branch `m/13b-settings`, then rebased onto `stonechat` at `eea733f3` (M13b's squash merge)
@@ -71,7 +71,7 @@ The audit report is outside the repo. The owner approved fixing all of it in thi
 
 ## Neon audit fixes (second audit, pull request 22 into `stonechat`)
 
-A second, independent audit (Neon, 15 findings) read the merged pull request 20. Each finding was checked against `stonechat` first; none was already fixed. Branch `claude/project-thread-xjciyb`, commit `84215423a`. Nothing was compiled or run in the workspace; the CI result is recorded under "CI for the Neon fixes" below.
+A second, independent audit (Neon, 15 findings) read the merged pull request 20. Each finding was checked against `stonechat` first; none was already fixed. Branch `claude/project-thread-xjciyb`, commit `84215423a`. Nothing was compiled or run in the workspace; the CI result, with the rounds it took, is under "CI for the Neon fixes" below.
 
 **Fixed**
 
@@ -108,7 +108,15 @@ A second, independent audit (Neon, 15 findings) read the merged pull request 20.
 
 ## CI for the Neon fixes
 
-To be filled in from the checks of pull request 22.
+Pull request 22, head `48c5e2f9` (the commits after it change only logs). Rounds, because the first push did not compile:
+
+1. `5f941a10`: the build failed in `AttachmentsBottomSheet` (the private menu did not receive `showLocation` and `showPoll`), one `StonechatLockCoverTest` could not infer the activity type, and two `DynamicHttpLoggingInterceptorTest` cases were wrong (a binary body is told by the `Content-Type` header, which the test did not set; every answer held the secret, so ordinary requests logged it). Fixed in `ace816c9`.
+2. Two runs stopped while downloading the KSP Gradle plugin (network, as in M14's round 1); re-run.
+3. `ace816c9`: `MessagesViewTest` "clicking on create poll" and "clicking on send location" failed (Element's tests, which CI had never run: the hiding was inside `MessagesView`). The hiding moved to the two nodes that call it (`76743cac`).
+4. `76743cac`: smoke flow `15_app_lock` failed twice at the PIN typed on the PIN screen after the return ("Wrong PIN"), after the PIN screen got `FLAG_SECURE` (M13-3). `48c5e2f9` leaves the flag off in debuggable builds, and the flow passed. The cause was not found.
+5. `48c5e2f9`: every job green. Fdroid debug APK built. Unit tests: `features/push` 46 passed (`PushStatusCalculatorTest` 23, `PushStatusSessionTest` 9, `PushSetupPermissionTest` 5, `PushTesterTest` 5, `FailureKindTest` 3, `PushSetupStoreTest` 1); `libraries/pushproviders` 48 (`StonechatOwnGatewayGuardTest` 19, `VectorUnifiedPushMessagingReceiverTest` 13, `DefaultUnifiedPushGatewayResolverTest` 12, `DefaultStonechatEarlierPusherRemoverTest` 4); `libraries/network` 5 (`DynamicHttpLoggingInterceptorTest`, with the 8-thread case); `appnav` `LoggedInPresenterTest` 15; `features/inbox` 93 (`InboxPresenterTest` 22); `NotificationSettingsViewTest` 19. Previews rendered (the images were not published: only branches named `m/NN-slug` publish them). Emulator smoke, 20 flows passed (`smoker` 01 to 04, 06 to 10, 16, 12, 11, 13, 13b, 14, 14b, 15; `invitee` 01, 02, 05).
+
+Not verified: anything on a phone; the new preview states by eye (not committed, see above); real delivery through ntfy; the permission dialog and the system-settings path; the device switch for notifications turned off and on; reinstalling or removing ntfy; the interceptor's race outside the test.
 
 ## Decisions
 

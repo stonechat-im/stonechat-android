@@ -242,7 +242,7 @@ Not verified after the fixes: anything on a phone; the cover's timing by eye (a 
 
 # M13 Neon audit fixes (pull request 22 into `stonechat`)
 
-Status: fixes written; CI result below
+Status: done, CI green at `48c5e2f9`, open for the owner (draft)
 Date: 2026-12-14
 Branch and pull request: `claude/project-thread-xjciyb`, pull request 22 (draft)
 Upstream base: `stonechat` after M14 (`09f0bd58`)
@@ -253,7 +253,7 @@ A second, independent audit (Neon, 16 findings) read the merged M13b. Each findi
 
 - **M13-1. Lock at the moment of return.** `AutoLockTimer` caches the auto-lock delay (it collects the setting on the application scope), stamps the time of departure, and on the first activity start after a long enough absence tells the lock service to lock synchronously (`StonechatAutoLock.setLockNowListener`, set by `DefaultLockScreenService`). So the lock state is already `Locked` in the first frame after the return. A configuration change, a cold start and an unknown setting do not lock.
 - **M13-2. Content readable while locked.** The new `StonechatLockGuard` (in `StonechatLockCover.kt`) covers the content when the state is `Locked` or not yet decided, clears focus, and removes the covered content from the accessibility tree (`clearAndSetSemantics {}`). `MainActivity` uses it instead of `StonechatLockCover`. Open dialogs and hardware keyboards were not tested.
-- **M13-3. PIN window.** `PinUnlockActivity` sets `FLAG_SECURE` in release builds. Not in debuggable builds: with the flag on, `15_app_lock` failed twice in CI at the first PIN typed on that screen after the return ("Wrong PIN" with the right digits tapped; the cause was not found; the in-app PIN check, which uses a text field and the keyboard, was not affected). The smoke build is a debug build, so the flag is not covered by a smoke flow.
+- **M13-3. PIN window.** `PinUnlockActivity` sets `FLAG_SECURE` in release builds, not in debuggable builds (see "CI for the Neon fixes": with the flag, `15_app_lock` failed twice at the PIN typed on that screen; without it, the flow passed; the cause was not found). The smoke build is a debug build, so no flow covers the flag.
 - **M13-4. Cold start.** The guard covers the app until the startup lock decision is made (`isStartupLockDecided`). Not done: failing closed when the keystore is broken (see below).
 - **M13-5. Intents while locked.** `MainActivity` holds a pending intent (notification tap, deep link, share) while the app is locked or the lock is undecided, and delivers it once the lock is open.
 - **M13-6. Process death on the PIN screen.** `PinUnlockActivity` finishes only when the state is `Unlocked` and the startup decision is made; it is `singleTop` in the manifest, and handles `smallestScreenSize`.
@@ -277,7 +277,12 @@ A second, independent audit (Neon, 16 findings) read the merged M13b. Each findi
 
 ## CI for the Neon fixes
 
-To be filled in from the checks of pull request 22.
+Pull request 22, head `48c5e2f9`; the rounds are described in the M14 log's "CI for the Neon fixes" (compile errors in the first push, Element's `MessagesViewTest` run for the first time, two network failures while downloading the KSP plugin, and the PIN screen in smoke flow 15). For M13:
+
+- **Unit tests, all passed at `48c5e2f9`:** `features/privacy` 37 (`AutoLockTimerTest` 19, `PrivacyPresenterTest` 8, `StonechatLockCoverTest` 5, `StonechatPrivacyGateTest` 3, `PrivacySettingsStoreTest` 2); `features/lockscreen` 18 (`StonechatAutoLockServiceTest` 13, `DefaultLockScreenServiceTest` 3, `DefaultLockScreenEntryPointTest` 2); `features/appearance` 16 (`LauncherIconSwitcherTest` 10); `features/startchat` `StartChatViewTest` 6; `features/messages` 107 (`MessagesViewTest` 37); `libraries/stonechatui` 10; `DefaultSessionEnterpriseServiceTest` 1.
+- **Emulator smoke, 20 flows passed**, including `14_privacy`, `14b_privacy_hide_off` and `15_app_lock` (PIN set, Immediately, Home and back, locked, PIN, app; cold start with the PIN; PIN removed).
+- **Smoke flow 15 and the PIN window (M13-3).** With `FLAG_SECURE` on `PinUnlockActivity`, flow 15 failed twice at the first PIN typed on that screen after the return: the keypad showed "Wrong PIN" although the flow taps 2, 5, 8, 0 (the PIN set a few steps before, and accepted by the in-app check). The same run passed with the flag skipped in debuggable builds. The cause is not known (a secure window on top changes what Maestro sees or does; I could not see the screen or a log). So the flag is in release builds only, and no smoke flow covers it.
+- Not verified: anything on a phone; the lock in the first frame after a return (unit tests with a fake clock only); the covered app under TalkBack and with a hardware keyboard; an intent held while locked and delivered after the unlock (no test of `MainActivity`); the hidden entries in `StartChatNode`, `MessagesNode` and `ThreadedMessagesNode` (the views are tested with the entries on, the nodes' arguments are not); the PIN screen's `FLAG_SECURE` in a release build.
 
 ## Open questions for the Director
 
