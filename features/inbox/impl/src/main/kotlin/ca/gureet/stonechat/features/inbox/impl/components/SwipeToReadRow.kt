@@ -20,13 +20,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -62,11 +65,7 @@ internal fun SwipeToReadRow(
     content: @Composable () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    // Both arguments given, so the call resolves to the overload without the deprecated confirmValueChange.
-    val state = rememberSwipeToDismissBoxState(
-        initialValue = SwipeToDismissBoxValue.Settled,
-        positionalThreshold = { totalDistance -> totalDistance * SWIPE_THRESHOLD_FRACTION },
-    )
+    val state = rememberUnsavedSwipeState()
     val onSwipeUpdated by rememberUpdatedState(onSwipe)
     // SwipeToDismissBox restarts its effect when this lambda changes, which would run the action twice while the row
     // recomposes with its new state and has not snapped back yet. Remembered, it is one lambda for the row's life.
@@ -90,6 +89,24 @@ internal fun SwipeToReadRow(
             content()
         }
     }
+}
+
+/**
+ * Audit A01-10: Material saves the swipe state with `rememberSaveable`, so a row that is scrolled away or recreated while it is
+ * still out would come back out, and run its action once more. With no registry to save into, `rememberSaveable` is a
+ * plain `remember`: every row starts settled. The registry is cleared for the state only, not for the row's content.
+ */
+@Composable
+private fun rememberUnsavedSwipeState(): SwipeToDismissBoxState {
+    lateinit var state: SwipeToDismissBoxState
+    CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+        // Both arguments given, so the call resolves to the overload without the deprecated confirmValueChange.
+        state = rememberSwipeToDismissBoxState(
+            initialValue = SwipeToDismissBoxValue.Settled,
+            positionalThreshold = { totalDistance -> totalDistance * SWIPE_THRESHOLD_FRACTION },
+        )
+    }
+    return state
 }
 
 /** What the swipe uncovers: the action's icon and a short label, on the accent colour. */

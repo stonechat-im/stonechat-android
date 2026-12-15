@@ -19,6 +19,11 @@ data class PickNetworksState(
     /** What to show when the server lists no network at all. */
     val emptyReason: EmptyReason?,
     val eventSink: (PickNetworksEvent) -> Unit,
+    /**
+     * Audit A01-12: the networks shown are the last ones known, and the server could not be asked just now. The tiles stay,
+     * with a line and a "Try again" above them, since they may be out of date. False while a refresh runs.
+     */
+    val couldNotRefresh: Boolean = false,
 ) {
     /** True once any network is connected: the footer button turns from "Skip for now" to "Done". */
     val anyConnected: Boolean get() = tiles.any { it.status == TileStatus.CONNECTED }
@@ -33,6 +38,8 @@ data class NetworkTile(
     val status: TileStatus,
     /** For [TileStatus.NEEDS_ATTENTION]: the login to sign in again. Can be a phone number, so never logged. */
     val reconnectLoginId: String?,
+    /** Audit A01-22: for [TileStatus.NEEDS_ATTENTION]: the bridge reports a problem for the login, which is not the same as signed out. */
+    val hasLoginProblem: Boolean = false,
 ) {
     override fun toString() = "NetworkTile(networkId=$networkId, status=$status, reconnectLoginId=<redacted>)"
 }
@@ -79,6 +86,7 @@ internal fun pickerTiles(networks: List<Network>, sections: NetworkSections): Li
             iconMxcUrl = network.iconMxcUrl,
             status = status,
             reconnectLoginId = reconnectRow?.loginId.takeIf { status == TileStatus.NEEDS_ATTENTION },
+            hasLoginProblem = status == TileStatus.NEEDS_ATTENTION && reconnectRow?.status == RowStatus.LOGIN_ERROR,
         )
     }
 }

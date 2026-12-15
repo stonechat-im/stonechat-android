@@ -8,14 +8,18 @@
 package ca.gureet.stonechat.libraries.stonechatui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,8 +67,11 @@ fun StonechatWelcomeView(
 ) {
     Box(modifier = modifier.fillMaxSize().systemBarsPadding()) {
         Column(
+            // Audit A01-22: the bottom buttons stay reachable at large text sizes and in landscape. The spacer between the
+            // tagline and the buttons takes what is left, so with room to spare the layout is the mockup's.
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
         ) {
             Spacer(modifier = Modifier.height(96.dp))
@@ -103,10 +110,12 @@ fun StonechatWelcomeView(
             )
             Text(
                 text = versionLine,
+                // Audit A01-22: a 48 dp touch target, with the text in the middle of it.
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button, onClick = onVersionLineClick)
-                    .padding(vertical = 8.dp),
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically),
                 textAlign = TextAlign.Center,
                 color = ElementTheme.colors.textSecondary,
                 style = ElementTheme.typography.fontBodySmRegular,

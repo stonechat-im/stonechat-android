@@ -43,6 +43,30 @@ class ChatNetworkLabelTest {
     }
 
     @Test
+    fun `A01-23 - new lines and runs of spaces in a name become one space`() {
+        assertThat(cleanNetworkName("  Signal\n  Private\tMessenger \r\n")).isEqualTo("Signal Private Messenger")
+    }
+
+    @Test
+    fun `A01-23 - direction overrides, zero width marks and other control characters are dropped`() {
+        assertThat(cleanNetworkName("What\u202Esapp\u200B\u0000")).isEqualTo("Whatsapp")
+        assertThat(cleanNetworkName("\u2028\u2029\uE000\uD800")).isEmpty()
+    }
+
+    @Test
+    fun `A01-23 - an emoji stays whole, and a long name is cut at the limit, not inside an emoji`() {
+        assertThat(cleanNetworkName("Chat \uD83D\uDE00")).isEqualTo("Chat \uD83D\uDE00")
+        val cut = cleanNetworkName("\uD83D\uDE00".repeat(NETWORK_NAME_MAX_LENGTH + 10))
+        assertThat(cut.codePointCount(0, cut.length)).isEqualTo(NETWORK_NAME_MAX_LENGTH)
+        assertThat(cleanNetworkName("a".repeat(500))).hasLength(NETWORK_NAME_MAX_LENGTH)
+    }
+
+    @Test
+    fun `A01-23 - a name of nothing but control characters has no label`() {
+        assertThat(chatNetworkLabel(whatsApp.copy(name = "\u202E\n"), isDm = false, joinedMembersCount = 4)).isNull()
+    }
+
+    @Test
     fun `the name is trimmed and a huge count is capped`() {
         val label = chatNetworkLabel(whatsApp.copy(name = " Signal "), isDm = false, joinedMembersCount = Long.MAX_VALUE)
         assertThat(label).isEqualTo(ChatNetworkLabel(networkName = "Signal", peopleCount = Int.MAX_VALUE))

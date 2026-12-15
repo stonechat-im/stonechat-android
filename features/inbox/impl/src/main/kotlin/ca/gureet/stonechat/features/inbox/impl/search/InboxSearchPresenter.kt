@@ -7,13 +7,13 @@
 
 package ca.gureet.stonechat.features.inbox.impl.search
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -22,14 +22,22 @@ import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
 import dev.zacsweers.metro.Inject
+import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 
 /** Typing is applied to the room list after this pause (brief M8, Part 5). */
 internal const val SEARCH_DEBOUNCE_MS = 200L
+
+/**
+ * Audit A01-8: after a query's filter is set, "No chats match" waits for the list's answer. The SDK may send nothing when the
+ * list stays empty, so the wait ends after this long even without one.
+ */
+internal const val SEARCH_RESULTS_WAIT_MS = 1_500L
 
 /** Results whose network is asked for, nearest first. Cheap for rooms already known. */
 private const val SEARCH_RESOLVE_COUNT = 30
@@ -47,11 +55,15 @@ class InboxSearchPresenter(
     private val dispatchers: CoroutineDispatchers,
     private val roomOrigins: RoomOrigins,
     private val bridgeRegistry: BridgeRegistry,
+    // Audit A01-4: the results' rows follow notification settings and the date, as the main list's do.
+    private val notificationSettingsService: NotificationSettingsService,
+    private val dateTimeObserver: DateTimeObserver,
 ) : Presenter<InboxSearchState> {
     @Composable
     override fun present(): InboxSearchState {
         var isActive by remember { mutableStateOf(false) }
-        val queryState = rememberTextFieldState()
+        // Audit A01-20: not rememberTextFieldState(), which saves the text. The search is not kept across a restart.
+        val queryState = remember { TextFieldState() }
         val query = queryState.text.toString()
 
         val results = if (isActive) activeResults(query) else InboxSearchResults.Blank
@@ -92,6 +104,8 @@ class InboxSearchPresenter(
                 coroutineScope = coroutineScope,
                 roomOrigins = roomOrigins,
                 bridgeRegistry = bridgeRegistry,
+                notificationSettingsService = notificationSettingsService,
+                dateTimeObserver = dateTimeObserver,
             )
         }
         LaunchedEffect(dataSource) {
@@ -99,15 +113,30 @@ class InboxSearchPresenter(
         }
         // The query the list's filter holds now, and the rows that arrived for it. Rows are only shown for an applied query.
         var appliedQuery by remember { mutableStateOf("") }
+        // Audit A01-8: the rows, and how many lists the data source has sent. The list from before a query's filter was set is
+        // empty (the field starts with a filter that matches nothing), and showing it as the query's answer flashed "No chats
+        // match". From the moment the filter is set until the list sends again, an empty list is "Loading".
+        var rows by remember { mutableStateOf<ImmutableList<InboxRow>?>(null) }
+        var rowsSent by remember { mutableIntStateOf(0) }
+        var waitingForRows by remember { mutableStateOf(false) }
+        LaunchedEffect(dataSource) {
+            dataSource.rows.collect {
+                rows = it
+                rowsSent++
+            }
+        }
+        LaunchedEffect(rowsSent) { waitingForRows = false }
         LaunchedEffect(query) {
             if (query.isNotBlank()) {
                 delay(SEARCH_DEBOUNCE_MS)
             }
+            waitingForRows = query.isNotBlank()
             dataSource.setQuery(query)
             appliedQuery = query
-        }
-        val rows by produceState<ImmutableList<InboxRow>?>(initialValue = null, dataSource) {
-            dataSource.rows.collect { value = it }
+            if (waitingForRows) {
+                delay(SEARCH_RESULTS_WAIT_MS)
+                waitingForRows = false
+            }
         }
         // Ask which network the first results belong to, as the inbox does for its visible rows.
         LaunchedEffect(rows) {
@@ -117,6 +146,7 @@ class InboxSearchPresenter(
         return when {
             query.isBlank() -> InboxSearchResults.Blank
             appliedQuery.isBlank() || current == null -> InboxSearchResults.Loading
+            waitingForRows && current.isEmpty() -> InboxSearchResults.Loading
             else -> InboxSearchResults.Rows(current)
         }
     }

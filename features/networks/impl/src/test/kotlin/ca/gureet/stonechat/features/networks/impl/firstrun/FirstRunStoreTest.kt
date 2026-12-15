@@ -47,6 +47,20 @@ class FirstRunStoreTest {
     }
 
     @Test
+    fun `A01-11 - a mark that cannot be written still holds in this process, not after a restart`() = runTest {
+        // A file cannot have a file as its folder: every write fails and is swallowed.
+        val blocker = temporaryFolder.newFile("blocker")
+        fun TestScope.storeAt(path: File) = FirstRunStore(
+            SmallJsonFile(path, FirstRunFileDto.serializer(), StandardTestDispatcher(testScheduler), maxBytes = 1024)
+        )
+        val unwritable = File(blocker, FIRST_RUN_FILE_NAME)
+        val store = storeAt(unwritable)
+        store.markShown()
+        assertThat(store.hasShown()).isTrue()
+        assertThat(storeAt(unwritable).hasShown()).isFalse()
+    }
+
+    @Test
     fun `a file that says not shown reads as not shown`() = runTest {
         file.writeText("""{"shown":false}""")
         assertThat(aStore().hasShown()).isFalse()

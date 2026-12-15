@@ -13,6 +13,7 @@ import ca.gureet.stonechat.features.push.api.PushEntryPoint
 import ca.gureet.stonechat.features.networks.api.FirstRunPrompt
 import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,12 +100,13 @@ class InboxFlowNode(
     // M8b, after HomeFlowNode.onBuilt: once the user has picked new owners for a room they own, leave it without asking again.
     override fun onBuilt() {
         super.onBuilt()
-        // M9: the first time this session's inbox opens, "Choose your networks" opens over it. Marked first, so a restart
-        // while the grid is open does not show it again.
+        // M9: the first time this session's inbox opens, "Choose your networks" opens over it. Audit A01-11: it opens first and
+        // is marked after, so a scope that ends in between cannot leave it marked and never shown. The mark is kept in
+        // memory too, so a failed write does not open it again before the app restarts.
         lifecycleScope.launch {
             if (firstRunPrompt.shouldShow()) {
-                firstRunPrompt.markShown()
                 openFirstRun()
+                firstRunPrompt.markShown()
             }
         }
         whenChildAttached {
@@ -169,7 +171,8 @@ class InboxFlowNode(
 
             fun navigateToRoom(roomId: RoomId) {
                 if (!loadingJoinedRoomJob.value.isUninitialized()) {
-                    Timber.w("Already loading a room, ignoring navigateToRoom for $roomId")
+                    // Audit A01-1: no room ID in the log.
+                    Timber.w("Already loading a room, ignoring navigateToRoom")
                     return
                 }
                 val job = sessionCoroutineScope.launch {
@@ -258,7 +261,14 @@ class InboxFlowNode(
             NavTarget.PushSetup -> pushEntryPoint.createSetupNode(this, buildContext)
             // As HomeFlowNode: the room is joined (the user owns it), so loading it here does not wait on the network.
             is NavTarget.SelectNewOwnersWhenLeavingRoom -> {
-                val room = runBlocking { matrixClient.getJoinedRoom(navTarget.roomId) } ?: error("Room ${navTarget.roomId} not found")
+                val room = runBlocking { matrixClient.getJoinedRoom(navTarget.roomId) }
+                if (room == null) {
+                    // Audit A01-1: the room was left on another device, say. Go back instead of crashing, and keep its ID out of the log.
+                    Timber.w("The room to pick new owners for is gone, going back")
+                    return node(buildContext) {
+                        LaunchedEffect(Unit) { backstack.pop() }
+                    }
+                }
                 changeRoomMemberRolesEntryPoint.createNode(
                     parentNode = this,
                     buildContext = buildContext,

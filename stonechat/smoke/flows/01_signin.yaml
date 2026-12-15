@@ -23,6 +23,9 @@ appId: ca.gureet.stonechat.debug
 - extendedWaitUntil:
     visible: "Continue"
     timeout: 60000
+# Audit A01-25: "Continue" is also on Element's own welcome page, so check the screen is Stonechat's: its name and tagline.
+- assertVisible: "Stonechat"
+- assertVisible: "All your chats in one inbox.*"
 - tapOn: "Continue"
 # Account provider screen: a text field, which defaults the scheme to https unless one is typed.
 - extendedWaitUntil:
@@ -52,3 +55,39 @@ appId: ca.gureet.stonechat.debug
 - hideKeyboard
 - tapOn:
     id: "login-continue"
+# Audit A01-2: a fresh sign-in opens "Choose your networks" over the inbox. It is checked here, and not in 02_firstrun:
+# run_on_emulator.sh restarts the app after this flow (it stores a setting and reads the window's secure flag), and the
+# prompt is marked shown by then, so the next flow sees the inbox. A slow emulator can show "isn't responding" first, so
+# "Wait" is tapped as in 02_firstrun. If the app froze for good, the runner restarts it and runs 01b_first_run_picker, which
+# has these same steps; it does not sign in again, as a second sign-in of the same user meets "Confirm your digital
+# identity" first, and not the picker. No screenshot here: the window is secure until the runner stores the setting that
+# turns it off, and a screenshot of a secure window fails.
+- repeat:
+    times: 5
+    while:
+      notVisible: "Choose your networks"
+    commands:
+      - tapOn:
+          text: "Wait"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Choose your networks|.*isn't responding.*"
+          timeout: 120000
+- assertVisible:
+    id: "stonechat-picker"
+# The rig's bridge is a tile (the tile's name is "Dummy").
+- extendedWaitUntil:
+    visible: "Dummy"
+    timeout: 90000
+# M11: whether the bridge already counts as connected when the picker is read varies with timing, so the button is
+# "Skip for now" or "Done". One of the two must be there and is tapped, which leaves the picker for the inbox.
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-picker-(skip|done)"
+    timeout: 20000
+- tapOn:
+    id: "stonechat-picker-(skip|done)"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-search"
+    timeout: 30000

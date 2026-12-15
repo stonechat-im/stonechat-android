@@ -170,7 +170,7 @@ private fun RoomAvatarAndNameRow(
                 isTombstoned = isTombstoned,
             ),
         )
-        // STONECHAT (M10): the name, and under it the network (a Column only when there is a subtitle).
+        // STONECHAT (M10): the name, and under it the network when the chat has one. The Column is always there; the line is not.
         Column(modifier = Modifier.padding(start = 8.dp)) {
             DisplayNameWithStatus(
                 name = roomName ?: stringResource(CommonStrings.common_no_room_name),

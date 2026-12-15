@@ -292,9 +292,9 @@ Pull request 22, head `48c5e2f9`; the rounds are described in the M14 log's "CI 
 
 # M13 follow-up: hidden calls and the privacy reset
 
-Status: in progress, waiting for CI
+Status: done, CI green at `6df6e969`, merged with `stonechat` after the A01 fixes
 Date: 2026-12-14
-Branch and pull request: `claude/project-thread-xjciyb`, draft pull request into `stonechat`
+Branch and pull request: `claude/project-thread-xjciyb`, pull request 24
 Upstream base: `stonechat` after pull request 22
 
 The owner answered the two open questions of the Neon audit: leave calls hidden (no call server is planned), and reset the lock time and "Hide content in recent apps" when the app signs out after three wrong PINs. Nothing was compiled or run in the workspace.
@@ -306,8 +306,8 @@ The owner answered the two open questions of the Neon audit: leave calls hidden 
 
 ## How it was verified
 
-CI results are added here when the run finishes. New tests: `PrivacySettingsStoreTest` (two: reset on the last session, kept when other sessions remain), `StonechatElementCallEntryPointTest` (two), `LocalStonechatCallsHiddenTest` (the Join button shows by default and is gone when hidden). The workflow runs the call module's Stonechat tests and Element's `DefaultElementCallEntryPointTest`.
-Not verified: that Metro 1.4.5 honours `replaces` for this binding (CI compiles and builds the graph, but no test rings a call); an incoming call on a phone; the sign-out after three wrong PINs on a phone.
+CI at `6df6e969` (before the merge of the A01 fixes into the branch): the fdroid debug build, all the workflow's unit-test steps, the previews and the emulator smoke test (20 flows, the same set as before) were green. The new steps ran: the call module's `ca.gureet.stonechat.*` tests with Element's `DefaultElementCallEntryPointTest` (the step passes only if tests matched the filter), `LocalStonechatCallsHiddenTest` 2 of 2, `PrivacySettingsStoreTest` 4 of 4 (two new). The graph built with `replaces`, so Metro 1.4.5 accepts it. After the merge of `stonechat` (A01) the docs differ only; the run on `stonechat` after the merge is the check of the whole.
+Not verified: that an incoming call really does not ring (the graph builds and the replacement is the only binding, but no test or emulator flow rings a call); the sign-out after three wrong PINs on a phone.
 
 ## Changes
 

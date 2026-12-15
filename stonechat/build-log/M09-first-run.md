@@ -57,3 +57,4 @@ The brief was written by this builder because none existed. Size: about 1,100 pr
 7. Smoke: `01_signin` taps "Continue"; `02_firstrun` ends on the grid and skips it. Every later flow starts after the grid has been shown, so none sees it.
 8. Light theme: the welcome, grid and empty inbox use tokens and so follow M13's light palette; their Day images are unreviewed.
 9. M10 (chat restyle) is next in the plan; it does not touch these files.
+10. Audit A01-26: `StonechatWelcomeView` draws a plain `Box` with `systemBarsPadding`, not Element's `OnBoardingPage(renderBackground = false)` as the brief said. The log does not say why. Recorded late; the A01 audit fixes also made the screen scroll.

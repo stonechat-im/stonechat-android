@@ -286,6 +286,7 @@ internal fun anInboxRow(
     unread: InboxUnread = InboxUnread.NONE,
     inviter: String? = null,
     network: InboxNetwork? = null,
+    isSpace: Boolean = false,
 ) = anInboxRow(
     id = id,
     name = name,
@@ -297,6 +298,7 @@ internal fun anInboxRow(
     unread = unread,
     inviter = inviter,
     network = network,
+    isSpace = isSpace,
 )
 
 internal fun anInboxRow(
@@ -310,6 +312,7 @@ internal fun anInboxRow(
     unread: InboxUnread = InboxUnread.NONE,
     inviter: String? = null,
     network: InboxNetwork? = null,
+    isSpace: Boolean = false,
 ): InboxRow {
     val roomId = RoomId("!room$id:example.org")
     val inviterId = inviter?.let { UserId("@" + it.lowercase() + ":example.org") }
@@ -319,7 +322,7 @@ internal fun anInboxRow(
         name = name,
         avatarData = AvatarData(id = roomId.value, name = name, size = AvatarSize.RoomListItem),
         heroes = persistentListOf(),
-        isSpace = false,
+        isSpace = isSpace,
         isTombstoned = false,
         isDm = isDm,
         time = time,

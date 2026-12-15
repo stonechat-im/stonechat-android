@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -94,7 +97,8 @@ internal fun InboxSearchView(
                         .fillMaxWidth()
                         .weight(1f)
                         .stonechatInboxTestTag(StonechatInboxTestTag.SEARCH_RESULTS),
-                    contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+                    // Audit A01-21: the keyboard opens with the search, so the last results are kept above it.
+                    contentPadding = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues(),
                 ) {
                     items(
                         items = results.rows,
@@ -117,6 +121,7 @@ internal fun InboxSearchView(
 private fun SearchPill(state: InboxSearchState, requestFocus: Boolean) {
     val focusRequester = remember { FocusRequester() }
     val searchLabel = stringResource(CommonStrings.action_search)
+    val focusManager = LocalFocusManager.current
     InboxPill {
         IconButton(onClick = { state.eventSink(InboxSearchEvent.Close) }) {
             Icon(
@@ -138,6 +143,8 @@ private fun SearchPill(state: InboxSearchState, requestFocus: Boolean) {
                     .stonechatInboxTestTag(StonechatInboxTestTag.SEARCH_FIELD),
                 textStyle = ElementTheme.typography.fontBodyLgRegular.copy(color = ElementTheme.colors.textPrimary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                // Audit A01-21: the keyboard's search key closes the keyboard; the results already follow the query as it is typed.
+                onKeyboardAction = { focusManager.clearFocus() },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(ElementTheme.colors.textActionAccent),
                 decorator = TextFieldDecorator { innerTextField ->
