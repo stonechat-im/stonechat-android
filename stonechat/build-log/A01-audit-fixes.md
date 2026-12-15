@@ -117,3 +117,23 @@ On a phone, in this order:
 4. `01_signin` now fails when the first-run picker does not open after a sign-in. If the app froze at start (the M4 ANR, which a slow emulator shows after a sign-in) the runner restarts it and runs `01b_first_run_picker`, which holds the same picker steps; keep the two in step. `02_firstrun` runs after a restart of the app, so it cannot see the picker: its picker block is dead code. If the picker is changed to show later or not at all, change `01_signin` and `01b_first_run_picker` with it.
 5. `actionScrimColor(blurBehind)` is the one place for the sheet's tint; callers that do not blur their list leave `blurBehind` false.
 6. Open questions 1 to 3 above are the owner's or the Director's.
+
+## Follow-up (2026-12-15): the three open questions, answered by the owner
+
+The owner answered the three questions of Problems 1 to 3. This follow-up (pull request #25, branch `claude/project-thread-fud5fa` started again from `stonechat` at `4a3fc6fc`, with M15 merged into it) does what the answers say. Status: done.
+
+1. A01-17: the inbox's "Waiting for network" card stays, and Element's "Offline" strip is hidden on the inbox. `LoggedInFlowNode.View` tells `ConnectivityIndicatorContainer` the device is online while the inbox (`NavTarget.Home`) is the active target (Element file, three lines, in the ledger). The strip stays on every other screen of the signed-in app (a chat, Settings). The Requests screen and the Set up notifications screen are inside the inbox's own flow, so they lose the strip too and have no card: they show no offline sign. Not tested by a unit test (the node has none); not seen on a phone.
+2. A01-19: the favourites cells share the width when four of 76 dp do not fit (`favouriteCellWidth`), and the avatar shrinks with its cell (`favouriteAvatarSize`), so the grid fits a window as narrow as the cells allow (a 240 dp window gives 56 dp cells and 44 dp avatars). A window wide enough for four cells is laid out as before. New preview `FavouritesGridNarrowPreview` (a 240 dp window, light and dark) and `FavouritesGridTest`.
+3. A01-23: the network name is cleaned at the source, in `WhoamiDto.toWhoami()` (`ProvisioningMappers.kt`, a Stonechat file, so no ledger row), with the same `cleanBridgeText` the other bridge text uses (control and direction characters out, spaces trimmed, 32 characters at most). A name that is nothing but such characters becomes missing, and the screens use their own fallback. The chips, the badges, the networks list and the chat screen all read `Whoami.networkName`, so all of them get the clean name. Pull request #21 (M15) is merged, and its hunks in that file are elsewhere, so the change merged with no conflict. New test `whoami network name is cleaned of control and direction characters and capped` in `ProvisioningClientTest`.
+
+How the follow-up was verified (CI of the last code commit of pull request #25, after M15 was merged into the branch):
+
+- Build of the fdroid debug APK: passed.
+- Unit tests, none failed in any module: networks 566 run, 7 skipped (the new name test among them); inbox 109 (with `FavouritesGridTest`); login 25; text composer 4; Element messages tests 135, 1 skipped by `TimelineViewTest`; and the other modules the workflow lists.
+- Previews rendered for the networks and inbox modules, including `FavouritesGridNarrowPreview`: passed. They are not published from this branch.
+- Networks code against the rig: passed.
+- Emulator smoke test, all flows with the rig user and the invited-only user: passed.
+
+Not verified: the hidden "Offline" strip (`LoggedInFlowNode` has no unit test, and the smoke flows keep the emulator online); the narrow favourites grid on a real narrow window (only the preview and the width tests); nothing was run on a phone.
+
+For the next hand test, on a phone: turn on airplane mode with the inbox open and check that only the "Waiting for network" card shows and no "Offline" strip; open a chat while still offline and check that the strip shows there; split the screen to a narrow window and check that the favourites stay in one row. A network name with odd characters needs a bridge that sends one, so it is not part of a hand test.

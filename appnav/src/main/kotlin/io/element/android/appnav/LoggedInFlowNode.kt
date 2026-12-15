@@ -33,6 +33,7 @@ import com.bumble.appyx.navmodel.backstack.BackStack.State.CREATED
 import com.bumble.appyx.navmodel.backstack.BackStack.State.STASHED
 import com.bumble.appyx.navmodel.backstack.BackStackElement
 import com.bumble.appyx.navmodel.backstack.BackStackElements
+import com.bumble.appyx.navmodel.backstack.activeElement
 import com.bumble.appyx.navmodel.backstack.operation.BackStackOperation
 import com.bumble.appyx.navmodel.backstack.operation.Push
 import com.bumble.appyx.navmodel.backstack.operation.pop
@@ -687,11 +688,14 @@ class LoggedInFlowNode(
         ) {
             CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
                 val isOnline by syncService.isOnline.collectAsState()
+                // STONECHAT (A01-17): the inbox has its own "Waiting for network" card, so Element's strip is not shown over it.
+                val backstackElements by backstack.elements.collectAsState()
+                val inboxIsActive = backstackElements.activeElement == NavTarget.Home
                 // Outside the connectivity indicator so the two strips stack rather than fight: an
                 // offline banner during a call belongs under the call bar, not over it.
                 nativeCallHost.Render(modifier = modifier) { callContentModifier ->
                     ConnectivityIndicatorContainer(
-                        isOnline = isOnline,
+                        isOnline = isOnline || inboxIsActive, // STONECHAT (A01-17): true hides the strip
                         modifier = callContentModifier,
                     ) { contentModifier ->
                         Box(modifier = contentModifier) {
