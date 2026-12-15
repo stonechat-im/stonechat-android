@@ -30,6 +30,7 @@
     <string name="stonechat_inbox_menu_choice_none">None (a plain Matrix chat)</string>
     <!-- M8a: Requests, the banners. -->
     <string name="stonechat_inbox_requests">Requests</string>
+    <string name="stonechat_inbox_long_click_label">Chat options</string>
     <string name="stonechat_inbox_requests_new">New requests</string>
     <string name="stonechat_inbox_requests_empty">No requests</string>
     <string name="stonechat_inbox_banner_offline_title">Waiting for network</string>

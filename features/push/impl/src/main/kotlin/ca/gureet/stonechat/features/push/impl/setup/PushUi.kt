@@ -84,6 +84,7 @@ internal fun PushProblem.text(): String = stringResource(
         PushProblem.NoOwnGateway -> R.string.stonechat_push_problem_no_own_gateway
         PushProblem.Unknown -> R.string.stonechat_push_problem_unknown
         PushProblem.EarlierPusherNotRemoved -> R.string.stonechat_push_problem_earlier_pusher
+        PushProblem.NotificationsPaused -> R.string.stonechat_push_problem_paused
     }
 )
 

@@ -15,6 +15,8 @@ import ca.gureet.stonechat.features.privacy.api.StonechatAutoLock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.di.annotations.AppCoroutineScope
+import kotlinx.coroutines.CoroutineScope
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -28,4 +30,5 @@ object SystemAutoLockClock : AutoLockClock {
 @ContributesBinding(AppScope::class)
 class DefaultStonechatAutoLock(
     privacySettings: PrivacySettings,
-) : StonechatAutoLock by AutoLockTimer(privacySettings, SystemAutoLockClock)
+    @AppCoroutineScope scope: CoroutineScope,
+) : StonechatAutoLock by AutoLockTimer(privacySettings, SystemAutoLockClock, scope)

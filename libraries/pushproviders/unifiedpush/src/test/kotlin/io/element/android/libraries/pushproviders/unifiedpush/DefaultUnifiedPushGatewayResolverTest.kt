@@ -189,6 +189,18 @@ class DefaultUnifiedPushGatewayResolverTest {
         assertThat(result).isEqualTo(UnifiedPushGatewayResolverResult.NoMatrixGateway)
     }
 
+    // STONECHAT (M14 Neon audit M14-6): an API that cannot be built for the endpoint is an Error answer, not an exception.
+    @Test
+    fun `when the API cannot be created for the custom url, Error is returned`() = runTest {
+        val sut = createDefaultUnifiedPushGatewayResolver(
+            unifiedPushApiFactory = object : UnifiedPushApiFactory {
+                override fun create(baseUrl: String) = throw IllegalArgumentException("Invalid base URL")
+            }
+        )
+        val result = sut.getGateway("https://custom.url")
+        assertThat(result).isEqualTo(UnifiedPushGatewayResolverResult.Error("https://custom.url/_matrix/push/v1/notify"))
+    }
+
     private fun TestScope.createDefaultUnifiedPushGatewayResolver(
         unifiedPushApiFactory: UnifiedPushApiFactory = FakeUnifiedPushApiFactory(
             discoveryResponse = { DiscoveryResponse() }

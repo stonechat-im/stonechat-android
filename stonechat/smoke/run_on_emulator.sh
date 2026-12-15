@@ -59,6 +59,10 @@ dump_screen() { # dump_screen label
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || { sleep 3; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; }
   adb pull /sdcard/ui.xml "$OUT/ui-$1.xml" > /dev/null 2>&1
   python3 -I "$HERE/screen_text.py" "$OUT/ui-$1.xml"
+  # Neon audit fixes: which activities exist and which window is on top, for a PIN screen that did not take the typed digits.
+  echo "--- activities and windows after $1"
+  adb shell dumpsys activity activities | tr -d '\r' | grep -E "ResumedActivity|ActivityRecord\{.*(MainActivity|PinUnlockActivity)" | cut -c1-200 | head -n 12
+  adb shell dumpsys window windows | tr -d '\r' | grep -E "Window #.*(MainActivity|PinUnlockActivity)" | cut -c1-200 | head -n 8
 }
 
 run_flows() { # run_flows label flows...  (extra env, such as another username, comes from the caller)
@@ -70,16 +74,21 @@ run_flows() { # run_flows label flows...  (extra env, such as another username, 
     "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
     rc=$?
     dump_screen "$label-$f"
-    if [ $rc -ne 0 ] && [ "$f" = 02_firstrun ]; then
+    if [ $rc -ne 0 ] && { [ "$f" = 02_firstrun ] || [ "$f" = 01_signin ]; }; then
       # M4 runs 4, 6 and 10: the app can stay stuck at start in Element's DefaultNotificationChannels (runBlocking on
       # the main thread), and tapping "Wait" does not free it. The session is saved by then, so restart the app once
       # and try the first-run screens again. A second failure is real.
-      echo "=== [$label] flow $f FAILED (exit $rc); restarting the app and trying it once more"
+      # Audit A01-2: 01_signin now also waits for the first-run picker, which a frozen app cannot show. It is not run
+      # again from the sign-in (a second sign-in of the same user meets the identity screen first): 01b_first_run_picker
+      # checks the picker on the restarted app, where the prompt, never marked shown while the app was frozen, opens.
+      local again=$f
+      [ "$f" = 01_signin ] && again=01b_first_run_picker
+      echo "=== [$label] flow $f FAILED (exit $rc); restarting the app and trying it once more ($again)"
       adb shell am force-stop "$APP"
       sleep 5
       adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
       sleep 20
-      "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$f.yaml"
+      "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$again.yaml"
       rc=$?
       dump_screen "$label-$f-retry"
     fi

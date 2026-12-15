@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
+import ca.gureet.stonechat.features.inbox.impl.R
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.inbox.impl.previewFavourites
 import ca.gureet.stonechat.features.inbox.impl.ui.StonechatInboxTestTag
@@ -40,6 +41,7 @@ import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -109,6 +111,7 @@ private fun FavouriteCell(
             .width(CELL_WIDTH)
             .combinedClickable(
                 onClick = { onClick(row.roomId) },
+                onLongClickLabel = stringResource(R.string.stonechat_inbox_long_click_label),
                 onLongClick = { onLongClick(row.roomId) },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,7 +143,8 @@ private fun FavouriteCell(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = row.name ?: stringResource(CommonStrings.common_no_room_name),
+            // Audit A01-19: a room name from outside is cut to a safe length before it is laid out, as the rows do.
+            text = row.name?.toSafeLength(ellipsize = true) ?: stringResource(CommonStrings.common_no_room_name),
             fontStyle = FontStyle.Italic.takeIf { row.name == null },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

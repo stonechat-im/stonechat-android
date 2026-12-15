@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
+import ca.gureet.stonechat.core.StonechatHidden
 import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -333,6 +334,9 @@ class MessagesNode(
                         onViewRequestsClick = callback::navigateToKnockRequestsList,
                     )
                 },
+                // STONECHAT (M13b Neon audit M13-10): location sharing and polls are hidden.
+                showLocation = !StonechatHidden.LOCATION_SHARING,
+                showPoll = !StonechatHidden.POLL_CREATION,
                 customReactionBottomSheet = {
                     CustomReactionBottomSheet(
                         state = state.customReactionState,

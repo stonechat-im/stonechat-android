@@ -1,6 +1,6 @@
 # M15 Cookie login
 
-Status: partial: Neon, Fable and second-round Neon audit fixes done, CI green at `d2154e3c`, not merged; waiting for the owner's hand test
+Status: done; Neon, Fable and second-round Neon audit fixes applied; merged into `stonechat` (pull request 21) at the owner's say-so before the comprehensive hand test, which now covers the final debug build
 Date: 2026-12-10
 Branch and pull request: `m/15-cookie-login` (one branch and one pull request for M15a and M15b, see Decisions)
 Upstream base: Element X v26.11.1 (unchanged); branched from `stonechat` at `09f0bd58` (M14's squash merge)
@@ -133,7 +133,7 @@ CI on `b2a24406` (fixes 1, 6, 12): all seven checks green: fdroid debug build wi
 
 ## Fable audit fixes (after the Fable audit of 2026-12-10)
 
-The report is `antigravity/M15-audit-report-fable.md` in the project files (outside the repo). It found no blocker and seven should-fixes. The owner approved fixing all seven on this pull request, with the auditor's choices for its four decisions: D1 A, D2 A, D3 B, D4 A (below). Nothing is merged: the owner's next step is the hand test.
+The report is `antigravity/M15-audit-report-fable.md` in the project files (outside the repo). It found no blocker and seven should-fixes. The owner approved fixing all seven on this pull request, with the auditor's choices for its four decisions: D1 A, D2 A, D3 B, D4 A (below). Merged afterwards (see the status line); the owner's next step is the hand test of the final debug build.
 
 | Item | What | State |
 | :--- | :--- | :--- |
@@ -205,13 +205,13 @@ When there is a phone (the comprehensive hand test after the audits):
 
 ## Handoff
 
-1. M15 is on `m/15-cookie-login`, PR 21 (draft). Do not merge. The owner's order: Neon fixes (done), Fable audit (done, its fixes done), then one comprehensive hand test, then A01, then M16. Each audit only when the owner says so.
+1. M15 is merged into `stonechat` (PR 21; the owner agreed to merge before the hand test). The owner's order: Neon fixes (done), Fable audit (done, its fixes done), A01 fixes (merged), then one comprehensive hand test of the final debug build, then M16. Each audit only when the owner says so.
 2. Every Neon item 1 to 13 except nit 14 (kept on purpose) is fixed; the table under "Neon audit fixes" says how and which tests cover it. The behaviour changes are listed under it.
 3. The web view's decisions are in `login/web/WebLoginRules.kt` (`WebLoginRules`, `WebNavigation`) and `LoginSite.kt`; `WebLoginController` only wires them to the view. Isolation is `WebSessionScope.kt` with `AndroidWebSessionStore` at the end of the controller file.
 4. Profile mode uses the fixed profile `stonechat-login`, wiped before and after; it is never deleted. Old `stonechat-login-*` profiles are deleted at open.
 5. The public suffix list comes from OkHttp (`PublicSuffix.registrableDomain`); unit tests inject `testRegistrable` (last two labels) because the list is not available on the JVM.
 6. The CI emulator (API 33) has no `MULTI_PROFILE`, so CI covers wipe mode only. Whether it has `DELETE_BROWSING_DATA` is not logged.
 7. The rig's bridge offers only cookie and local-storage sources; headers, redirects, `extract_js`, `init_js`, initial cookies and hidden mode have unit tests only.
-8. Next: the owner's hand test. A further audit would need the diff from `09f0bd58` (the whole milestone) to the head.
+8. Next: the owner's hand test (the final debug build, with the hand-test list in this log). A further audit would need the diff from `09f0bd58` (the whole milestone) to the head.
 9. Fable fixes: `ClosingWipes` (S4), the wipe timeout in `AndroidWebSessionStore`, `WebLoginRules.mainFrameOnLoginSite` and `runsScriptsOn` (S6, S3), `GoRegex.Match.LATE` (S7) and `guardSetup` (S1) are the new pieces; the table under "Fable audit fixes" says where each is tested.
 10. Still unrun on a device: profile mode, `DELETE_BROWSING_DATA`, the profile delete (S5), a guard failing (S1), two web steps in a row (S4), a real network's page. CI's emulator is API 33 (no `MULTI_PROFILE`); its web view version is now in the smoke log.

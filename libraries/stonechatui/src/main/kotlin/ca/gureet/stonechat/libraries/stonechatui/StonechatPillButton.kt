@@ -9,7 +9,7 @@ package ca.gureet.stonechat.libraries.stonechatui
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -40,7 +40,8 @@ fun StonechatPillButton(
         enabled = enabled && !showProgress,
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(52.dp),
+            // Audit A01-22: at least 52 dp, and taller when the text wraps (large text, a long server name).
+            .heightIn(min = 52.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.bgAccentRest,
@@ -49,7 +50,7 @@ fun StonechatPillButton(
             disabledContainerColor = if (showProgress) colors.bgAccentRest else colors.bgSubtleSecondary,
             disabledContentColor = if (showProgress) colors.textOnSolidPrimary else colors.textDisabled,
         ),
-        contentPadding = PaddingValues(horizontal = 28.dp),
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
     ) {
         if (showProgress) {
             CircularProgressIndicator(

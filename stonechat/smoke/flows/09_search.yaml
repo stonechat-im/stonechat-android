@@ -45,6 +45,15 @@ appId: ca.gureet.stonechat.debug
           commands:
             - assertNotVisible: ${SMOKE_CHAT2}
       - takeScreenshot: build/maestro/091-SearchResults
+      # Audit A01-25: a query that nothing matches says so (and the chat from before is no longer there).
+      - eraseText: 60
+      - inputText: "qzxwvnomatch"
+      - extendedWaitUntil:
+          visible:
+            id: "stonechat-inbox-search-empty"
+          timeout: 30000
+      - assertNotVisible: ${SMOKE_CHAT1}
+      - takeScreenshot: build/maestro/091b-SearchNoMatch
 # Back closes the keyboard first, then the search.
 - hideKeyboard
 - back

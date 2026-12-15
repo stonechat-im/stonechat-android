@@ -2,7 +2,7 @@
 
 Status: done
 Date: 2026-12-09
-Branch and pull request: `m/11-message-actions`
+Branch and pull request: `m/11-message-actions`, pull request #16
 Upstream base: Element X v26.11.1 (`stonechat` at `bd9c1e06`, M10)
 
 ## Result
@@ -14,6 +14,8 @@ CI on the code commit `91ac427a` (pull request #16):
 - Unit tests: `ActionLookTest` (the tint is stronger without the blur, never invisible, never opaque, and the colour carries the alpha), run with the messages step of the workflow (`ca.gureet.stonechat.*` and `*MessagesPresenterTest*`): green.
 - Previews rendered and published: green. Images under `stonechat/build-log/img/M11/` (Night is the one to compare; Day is not designed): `stonechat_StonechatActionBackdrop_{Night,Day}_0..1` (the faux chat behind the sheet: 0 with blur and tint, 1 with the tint alone, as on Android 11), `stonechat_StonechatActionSheet_{Night,Day}_0..1` (Element's sheet with the "Sent on WhatsApp" line, and without it for a chat outside every network). The blur does render in the Paparazzi images. The sheet previews show the sheet filling the frame, because Paparazzi draws the bottom sheet's window full size; the chat behind it is not visible in them, so the Backdrop images are the evidence for the look behind.
 - Emulator smoke test: no flow opens the sheet. Two runs on the log commit failed in `02_firstrun` (first for the invitee user, then for the first user), both after Element's known start-up freeze ("isn't responding"): the retry of the flow found the picker with the rig's Dummy network already connected, so it showed "Done" and not "Skip for now", and the flow's tap on `stonechat-picker-skip` found nothing. Same pattern as M10's log. Fixed in the flow (a CI harness file, not app code): it now taps either button, each optional. See the pull request's last run for the result.
+
+Not recorded: the outcome of the last smoke run before the squash-merge (audit A01-26). The line above ends on the failure in `02_firstrun` and defers to the pull request's checks, so the repository alone cannot say whether smoke passed at the merge.
 
 Not verified: a phone; how the blur performs on a long timeline on slow hardware; the sheet and the blur together in the real screen (the previews draw them apart); the mockup `ChatActions.dc.html` itself, which could not be opened.
 
@@ -43,5 +45,5 @@ Element files edited (ledger in `UPSTREAM.md`): `actionlist/ActionListView.kt` (
 ## Handoff
 1. `actionlook/ActionLook.kt` holds the whole look: `actionScrimAlpha` (the two tints), `actionBackdrop` (the blur), `actionSentOnLine`.
 2. `MessagesView` applies `actionBackdrop` to `TimelineView` while `actionListState.target` is `Success`, and passes `chatNetwork?.networkName` to `ActionListView`.
-3. `ActionListView(networkName)` is optional, so `PinnedMessagesListView` is unchanged.
+3. `ActionListView(networkName)` is optional, so `PinnedMessagesListView` needs no edit (and has none). It does get the new tint, which this log first said it did not: that tint was the lighter one meant for a blurred chat, on a list that is not blurred. The A01 audit fixes added `blurBehind` (default false) so the pinned list has the stronger one.
 4. Adding the lifted message and reaction bar means replacing `ActionListView`; start from `MessageSummary` and `EmojiReactionsRow` in that file.

@@ -33,6 +33,7 @@ dependencies {
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.core)
     implementation(projects.libraries.designsystem)
+    implementation(projects.libraries.di)
     implementation(projects.libraries.preferences.api)
     implementation(projects.libraries.stonechatui)
     implementation(projects.libraries.uiStrings)

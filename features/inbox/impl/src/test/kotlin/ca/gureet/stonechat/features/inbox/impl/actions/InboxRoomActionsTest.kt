@@ -10,6 +10,7 @@ package ca.gureet.stonechat.features.inbox.impl.actions
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
@@ -61,6 +62,27 @@ class InboxRoomActionsTest {
         val result = createActions(FakeMatrixClient(), cleaner = cleaner).markAsRead(A_ROOM_ID)
         assertThat(result.isFailure).isTrue()
         assertThat(cleared).isEqualTo(1)
+    }
+
+    @Test
+    fun `A01-9 - mark as read fails when the unread flag cannot be cleared, though the receipt went`() = runTest {
+        val receipts = mutableListOf<ReceiptType>()
+        val base = FakeBaseRoom(markAsReadResult = { receipts += it; Result.success(Unit) })
+        val room = object : BaseRoom by base {
+            override suspend fun setUnreadFlag(isUnread: Boolean): Result<Unit> = Result.failure(IllegalStateException("offline"))
+        }
+        val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, room) }
+        val result = createActions(client).markAsRead(A_ROOM_ID)
+        assertThat(result.isFailure).isTrue()
+        // The receipt is still sent: the failure is reported, not a reason to skip the second step.
+        assertThat(receipts).containsExactly(ReceiptType.READ)
+    }
+
+    @Test
+    fun `A01-1 - a room that is not found fails without its ID in the message`() = runTest {
+        val message = createActions(FakeMatrixClient()).markAsUnread(A_ROOM_ID).exceptionOrNull()?.message.orEmpty()
+        assertThat(message).isNotEmpty()
+        assertThat(message).doesNotContain(A_ROOM_ID.value)
     }
 
     @Test

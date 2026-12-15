@@ -75,9 +75,6 @@ appId: ca.gureet.stonechat.debug
 - extendedWaitUntil:
     visible: "Choose your networks|Search"
     timeout: 120000
-- tapOn:
-    id: "dialog-positive"
-    optional: true
 - runFlow:
     when:
       visible: "Choose your networks"

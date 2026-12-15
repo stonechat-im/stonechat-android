@@ -17,6 +17,7 @@ import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -93,6 +94,11 @@ class InboxDataSource(
     private var rowCache: Map<RoomSummary, InboxRow> = emptyMap()
     private var subscribeJob: Job? = null
 
+    // The rooms whose origin is asked for: the favourites, then the visible rooms and the next ones. Set apart so that a
+    // change of one does not drop the other from the queue.
+    @Volatile private var favouriteRoomIds: List<RoomId> = emptyList()
+    @Volatile private var visibleRoomIds: List<RoomId> = emptyList()
+
     /** The rows, newest first, in the SDK's order. Replays the latest list. */
     val rows: Flow<ImmutableList<InboxRow>> = rowsFlow
 
@@ -141,10 +147,24 @@ class InboxDataSource(
             val roomIds = extendedRange.mapNotNull { index -> rows.getOrNull(index)?.roomId }
             roomListService.subscribeToVisibleRooms(roomIds)
             // M7: ask which network the shown rooms and the next ones belong to, nearest first. Cheap for known rooms.
-            roomOrigins.resolve(
-                (range.first..range.last + RESOLVE_LOOKAHEAD).mapNotNull { index -> rows.getOrNull(index)?.roomId }
-            )
+            visibleRoomIds = (range.first..range.last + RESOLVE_LOOKAHEAD).mapNotNull { index -> rows.getOrNull(index)?.roomId }
+            resolveOrigins()
         }
+    }
+
+    /**
+     * Audit A01-5: the favourites grid sits above the list, so its rooms are shown whatever the list's range is, and may
+     * lie far below it. Their origins are asked for with the visible rooms' in one call, because each call to
+     * [RoomOrigins.resolve] replaces the queue of the one before.
+     */
+    fun updateFavouriteRooms(roomIds: List<RoomId>) {
+        favouriteRoomIds = roomIds
+        resolveOrigins()
+    }
+
+    private fun resolveOrigins() {
+        val wanted = favouriteRoomIds + visibleRoomIds
+        if (wanted.isNotEmpty()) roomOrigins.resolve(wanted)
     }
 
     @OptIn(FlowPreview::class)

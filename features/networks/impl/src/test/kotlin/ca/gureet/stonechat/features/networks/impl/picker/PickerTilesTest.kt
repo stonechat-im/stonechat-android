@@ -57,6 +57,16 @@ class PickerTilesTest {
     }
 
     @Test
+    fun `A01-22 - a login the bridge reports a problem for is told apart from a signed-out one`() {
+        val result = tiles(
+            aNetwork(bridgeUrl = WHATSAPP, logins = listOf(aNetworkLogin(id = "a", state = LoginState.BadCredentials))),
+            aNetwork(bridgeUrl = SIGNAL, networkId = "signal", logins = listOf(aNetworkLogin(id = "b", state = LoginState.UnknownError))),
+        )
+        assertThat(result.map { it.status }).containsExactly(TileStatus.NEEDS_ATTENTION, TileStatus.NEEDS_ATTENTION)
+        assertThat(result.map { it.hasLoginProblem }).containsExactly(false, true).inOrder()
+    }
+
+    @Test
     fun `a connected login wins over a signed-out one on the same bridge`() {
         val tile = tiles(
             aNetwork(

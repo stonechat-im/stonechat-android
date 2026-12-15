@@ -64,13 +64,16 @@ data class PushStatusInputs(
     val readings: PushReadings,
     val lastRegistrationFailure: RegistrationFailureKind?,
     val onlyOwnGateway: Boolean,
+    /** Element's "Enable notifications for this device" (Neon audit M14-2). While it is off every push is dropped. */
+    val deviceNotificationsEnabled: Boolean = true,
 )
 
 /**
  * M14: the push status, from its inputs. All the logic of the status lives here; the service around it only gathers the inputs.
  *
- * Order: not verified (Element registers nothing before), a registration running, the stored distributor gone, the last
- * registration's failure, not registered at all, the public gateway while the user refuses it, the permission, and then Active.
+ * Order: not verified (Element registers nothing before), a registration running, notifications turned off for the device, the
+ * stored distributor gone, the last registration's failure, not registered at all, the public gateway while the user refuses it,
+ * the permission, and then Active.
  */
 object PushStatusCalculator {
     fun calculate(inputs: PushStatusInputs): PushStatus {
@@ -81,13 +84,16 @@ object PushStatusCalculator {
             true -> Unit
         }
         if (inputs.registering) return PushStatus.Registering
+        if (!inputs.deviceNotificationsEnabled) return PushStatus.Problem(PushProblem.NotificationsPaused)
         val stored = readings.storedDistributorValue
         val storedDistributor = readings.installedDistributors.firstOrNull { it.value == stored }
         if (stored != null && storedDistributor == null) return PushStatus.Problem(PushProblem.DistributorRemoved)
         when (inputs.lastRegistrationFailure) {
             null -> Unit
             RegistrationFailureKind.NoDistributors -> return PushStatus.NotSetUp
-            RegistrationFailureKind.NotVerified -> return PushStatus.Problem(PushProblem.NotVerified)
+            // The session is verified here, so this failure is stale (Neon audit M14-7): it was recorded before the user verified,
+            // and the registration that follows verifying is on its way and replaces it.
+            RegistrationFailureKind.NotVerified -> return PushStatus.Registering
             RegistrationFailureKind.HomeserverRejected -> return PushStatus.Problem(PushProblem.HomeserverRejected)
             RegistrationFailureKind.GatewayUnreachable -> return PushStatus.Problem(PushProblem.GatewayUnreachable)
             RegistrationFailureKind.NoOwnGateway -> return PushStatus.Problem(PushProblem.NoOwnGateway)
@@ -122,4 +128,10 @@ object PushStatusCalculator {
     /** "Own" when the gateway's host is not the default (public) gateway's host. */
     fun gatewayKind(gatewayHost: String, defaultGatewayHost: String): GatewayKind =
         if (gatewayHost.equals(defaultGatewayHost, ignoreCase = true)) GatewayKind.Public(gatewayHost) else GatewayKind.Own(gatewayHost)
+
+    /** True when [readings] hold a stored distributor that is not installed any more. */
+    fun distributorRemoved(readings: PushReadings): Boolean {
+        val stored = readings.storedDistributorValue ?: return false
+        return readings.installedDistributors.none { it.value == stored }
+    }
 }

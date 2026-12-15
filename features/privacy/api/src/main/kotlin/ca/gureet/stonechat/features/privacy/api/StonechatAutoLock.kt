@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.privacy.api
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.time.Duration
 
 /**
@@ -53,6 +55,14 @@ interface StonechatAutoLock {
 
     /** Called by the lock service once its start-up lock check has finished. */
     fun onStartupLockDecided()
+
+    /**
+     * Neon audit M13-1: the lock service registers what to do when the app comes back after the time away reached the
+     * setting. It is called on the main thread inside the activity's `onStart`, from the setting kept in memory and the
+     * departure stamped on the main thread, so the app is locked before the first frame of the returned screen and not after
+     * the asynchronous decision of [shouldLockOnReturn] (which stays as the fallback). Null removes it.
+     */
+    fun setLockNowListener(listener: (() -> Unit)?)
 }
 
 /** M13b audit S2: what the activity callbacks saw, with the time it happened. */
@@ -79,6 +89,8 @@ fun interface AutoLockClock {
 class AutoLockTimer(
     private val settings: PrivacySettings,
     private val clock: AutoLockClock,
+    // Keeps the setting in memory (Neon audit M13-1). Null in tests that do not need it.
+    scope: CoroutineScope? = null,
 ) : StonechatAutoLock {
     private var leftAt: Duration? = null
     private var delayWhenLeft: Duration? = null
@@ -87,6 +99,15 @@ class AutoLockTimer(
     // Touched only on the main thread, by the activity callbacks.
     private var startedActivities = 0
 
+    // Neon audit M13-1: when the last activity stopped, and the setting as last read, for the decision made on the main thread.
+    private var stoppedAt: Duration? = null
+    private var knownDelay: Duration? = null
+    private var lockNowListener: (() -> Unit)? = null
+
+    init {
+        scope?.launch { settings.autoLock.collect { knownDelay = it.delay } }
+    }
+
     // A departure and a return come one after the other, so a small buffer never fills; it is not a conflated state, so a quick
     // return can never hide the departure before it.
     private val eventsFlow = MutableSharedFlow<AutoLockEvent>(extraBufferCapacity = 64)
@@ -94,14 +115,34 @@ class AutoLockTimer(
 
     override fun onActivityStarted() {
         startedActivities++
-        if (startedActivities == 1) eventsFlow.tryEmit(AutoLockEvent.Returned(clock.elapsedRealtime()))
+        if (startedActivities != 1) return
+        val now = clock.elapsedRealtime()
+        eventsFlow.tryEmit(AutoLockEvent.Returned(now))
+        val left = stoppedAt
+        stoppedAt = null
+        if (left != null && timeAwayReachedSetting(left, now)) lockNowListener?.invoke()
+    }
+
+    // The same rule as [shouldLockOnReturn], from what is in memory. Unknown (no setting read yet) is "not now": the event does it.
+    private fun timeAwayReachedSetting(left: Duration, now: Duration): Boolean {
+        val delay = knownDelay ?: return false
+        val elapsed = now - left
+        return elapsed.isNegative() || elapsed >= delay
+    }
+
+    override fun setLockNowListener(listener: (() -> Unit)?) {
+        lockNowListener = listener
     }
 
     override fun onActivityStopped(isChangingConfigurations: Boolean) {
         // An activity started before the callbacks were registered: not counted, so its stop is not either.
         if (startedActivities == 0) return
         startedActivities--
-        if (startedActivities == 0 && !isChangingConfigurations) eventsFlow.tryEmit(AutoLockEvent.Left(clock.elapsedRealtime()))
+        if (startedActivities == 0 && !isChangingConfigurations) {
+            val now = clock.elapsedRealtime()
+            stoppedAt = now
+            eventsFlow.tryEmit(AutoLockEvent.Left(now))
+        }
     }
 
     override suspend fun onAppBackgrounded(leftAt: Duration?): Duration {

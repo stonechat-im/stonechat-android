@@ -69,6 +69,13 @@ enum class PushProblem {
      * homeserver (offline, for example), so pushes may still go through the public gateway. The next start tries again.
      */
     EarlierPusherNotRemoved,
+
+    /**
+     * Element's "Enable notifications for this device" is off (Neon audit M14-2). Element removed the pusher when it was turned
+     * off and drops every push that arrives, so the status must not say "Active". Settings only; no inbox banner, as the user
+     * chose it.
+     */
+    NotificationsPaused,
 }
 
 /** The inbox banner for push, when one is due. */

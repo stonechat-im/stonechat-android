@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,6 +24,7 @@ import dev.zacsweers.metro.Inject
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.permissions.api.PermissionsEvent
 import io.element.android.libraries.permissions.api.PermissionsPresenter
+import io.element.android.libraries.permissions.api.PermissionsState
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import kotlinx.coroutines.launch
 
@@ -45,6 +47,8 @@ class PushSetupPresenter(
         val onlyOwnGateway by remember { session.onlyOwnGateway() }.collectAsState(initial = false)
         val permissionState = permissionsPresenter.present()
         var testResult by remember { mutableStateOf<PushTestResult>(PushTestResult.Idle) }
+        // Each refresh (the screen resumed) reads the battery state again: the user may have just exempted the app (Neon audit M14-7).
+        var refreshCount by remember { mutableIntStateOf(0) }
         val showPermissionStep = remember { sdkIntProvider.isAtLeast(Build.VERSION_CODES.TIRAMISU) }
 
         // A permission answer changes the status too.
@@ -55,18 +59,20 @@ class PushSetupPresenter(
         val distributorChoices = readings.distributorChoices
             .map { DistributorApp(name = it.name, packageName = it.value) }
             .sortedByDescending { it.isNtfy }
+        // Neon audit M14-15: with a stored distributor that is gone, another installed app is not "the" distributor: the step asks
+        // for the app again instead of ticking the other one beside the problem line.
         val distributor = (
             readings.installedDistributors.firstOrNull { it.value == readings.storedDistributorValue }
-                ?: readings.installedDistributors.firstOrNull()?.takeIf { distributorChoices.isEmpty() }
+                ?: readings.installedDistributors.firstOrNull()?.takeIf { distributorChoices.isEmpty() && readings.storedDistributorValue == null }
             )?.let { DistributorApp(name = it.name, packageName = it.value) }
-        val batteryRestricted = remember(distributor?.packageName, status) {
+        val batteryRestricted = remember(distributor?.packageName, status, refreshCount) {
             distributor != null && status is PushStatus.Active && distributorBattery.isRestricted(distributor.packageName)
         }
 
         fun handleEvent(event: PushSetupEvent) {
             when (event) {
                 PushSetupEvent.AllowNotifications -> permissionState.eventSink(
-                    if (permissionState.permissionAlreadyDenied) PermissionsEvent.OpenSystemSettingAndCloseDialog else PermissionsEvent.ForceRequestPermissions
+                    if (permissionState.needsSystemSettings()) PermissionsEvent.OpenSystemSettingAndCloseDialog else PermissionsEvent.ForceRequestPermissions
                 )
                 PushSetupEvent.SendTest -> if (testResult != PushTestResult.Running) {
                     testResult = PushTestResult.Running
@@ -77,7 +83,10 @@ class PushSetupPresenter(
                     session.launchCheckAgain()
                 }
                 PushSetupEvent.NotNow -> session.setNotNow()
-                PushSetupEvent.Refresh -> session.refresh()
+                PushSetupEvent.Refresh -> {
+                    refreshCount++
+                    session.refresh()
+                }
                 is PushSetupEvent.ChooseDistributor -> {
                     testResult = PushTestResult.Idle
                     session.chooseDistributor(event.packageName)
@@ -102,3 +111,11 @@ class PushSetupPresenter(
         )
     }
 }
+
+/**
+ * Neon audit M14-5: Android shows no permission dialog once the permission is permanently denied, and Element's permission store
+ * only notes a denial while a rationale is shown. A user who allowed notifications and later turned them off in Android's
+ * settings, or who has been asked before and gets no rationale any more, can only be helped in the system settings.
+ */
+internal fun PermissionsState.needsSystemSettings(): Boolean =
+    !permissionGranted && (permissionAlreadyDenied || (permissionAlreadyAsked && !shouldShowRationale))
