@@ -267,11 +267,11 @@ A second, independent audit (Neon, 16 findings) read the merged M13b. Each findi
 ## Not done (with the reason)
 
 - **M13-4, failing closed.** If the keystore or the PIN storage is broken, the lock decision could fail closed (cover forever). That can trap users out of their own app; it needs the owner's decision.
-- **M13-7, ringing call and Join.** Gating them with a constant would break Element's `DefaultNotificationResultProcessorTest`, `TimelineViewTest` and `MessagesViewTest`; it needs an injected seam, or an owner decision to accept those tests' changes.
+- **M13-7, ringing call and Join** (done later, see "M13 follow-up"). Gating them with a constant would break Element's `DefaultNotificationResultProcessorTest`, `TimelineViewTest` and `MessagesViewTest`; it needs an injected seam, or an owner decision to accept those tests' changes.
 - **M13-8.** `NavTarget.Privacy` holds frozen parameters; fixing it needs a session-scoped summary.
 - **M13-12.** A narrow race between the background timer and a quick unlock; low.
 - **M13-13.** External pickers (file chooser, camera, a Custom Tab) make the app leave the screen; under "Immediately" that locks on return. Document it rather than change it.
-- **M13-14.** `stonechat_privacy` (the stored settings) is not reset after the three-wrong-PIN sign-out; owner decision.
+- **M13-14** (done later, see "M13 follow-up"). `stonechat_privacy` (the stored settings) is not reset after the three-wrong-PIN sign-out; owner decision.
 - **M13-15.1.** The Android 12+ splash on a UiModeManager night-mode change.
 - **M13-16.1, 16.2, 16.5.** The setup PIN screen text, the Space CreateRoom entry and the unused fields in `PreferencesRootNode`.
 
@@ -289,3 +289,32 @@ Pull request 22, head `48c5e2f9`; the rounds are described in the M14 log's "CI 
 - Should the lock fail closed when the keystore is broken (4)?
 - Should a ringing call and Join be hidden behind an injected seam (7)?
 - Should signing out reset the privacy settings (14)?
+
+# M13 follow-up: hidden calls and the privacy reset
+
+Status: done, CI green at `6df6e969`, merged with `stonechat` after the A01 fixes
+Date: 2026-12-14
+Branch and pull request: `claude/project-thread-xjciyb`, pull request 24
+Upstream base: `stonechat` after pull request 22
+
+The owner answered the two open questions of the Neon audit: leave calls hidden (no call server is planned), and reset the lock time and "Hide content in recent apps" when the app signs out after three wrong PINs. Nothing was compiled or run in the workspace.
+
+## Result
+
+- **M13-7.** With Element Call hidden, nothing in Stonechat starts or rings a call any more. The call button, the call row in room details and the profile row were already gone. Now an incoming call does not ring over the lock screen (Stonechat's `StonechatElementCallEntryPoint` replaces Element's `DefaultElementCallEntryPoint` in the DI graph through `@ContributesBinding(replaces = ...)`; it logs the room id and does nothing), and a running call's timeline item has no "Join" button (`LocalStonechatCallsHidden`, provided by `MessagesNode` and `ThreadedMessagesNode` from `StonechatHidden.ELEMENT_CALL`). Element's views read a `CompositionLocal` whose default is "not hidden", so Element's `TimelineViewTest` and `MessagesViewTest` are unchanged; Element's call code is untouched, so setting the switch to false and deleting the replacement brings calls back.
+- **M13-14.** `PrivacySettingsStore` listens to `SessionObserver` and removes the two stored settings when the last session is deleted (`onSessionDeleted(wasLastSession = true)`): the next account on the phone starts with the defaults again, as on a fresh install. Signing out one of several accounts keeps them.
+
+## How it was verified
+
+CI at `6df6e969` (before the merge of the A01 fixes into the branch): the fdroid debug build, all the workflow's unit-test steps, the previews and the emulator smoke test (20 flows, the same set as before) were green. The new steps ran: the call module's `ca.gureet.stonechat.*` tests with Element's `DefaultElementCallEntryPointTest` (the step passes only if tests matched the filter), `LocalStonechatCallsHiddenTest` 2 of 2, `PrivacySettingsStoreTest` 4 of 4 (two new). The graph built with `replaces`, so Metro 1.4.5 accepts it. After the merge of `stonechat` (A01) the docs differ only; the run on `stonechat` after the merge is the check of the whole.
+Not verified: that an incoming call really does not ring (the graph builds and the replacement is the only binding, but no test or emulator flow rings a call); the sign-out after three wrong PINs on a phone.
+
+## Changes
+
+New: `features/call/impl` `ca/gureet/stonechat/features/call/StonechatElementCallEntryPoint.kt`; `features/messages/impl` `ca/gureet/stonechat/features/messages/calls/LocalStonechatCallsHidden.kt`; three test files. Edited: `PrivacySettingsStore` and its build file (features/privacy/impl, Stonechat's own), `StonechatHidden.kt`, and the Element files in the ledger (`ActiveCallTimelineItemView.kt`, `MessagesNode.kt`, `ThreadedMessagesNode.kt`).
+
+## Decisions
+
+- A replacement binding instead of editing `DefaultElementCallEntryPoint`: Element's file and tests stay as they are, and the replacement is one class to delete when calls come back.
+- A `CompositionLocal` for the Join button instead of a parameter on `ActiveCallTimelineItemView`: that view is several layers below `MessagesView`, and parameters would change Element's view signatures and tests.
+- Resetting by removing the keys, not writing the default values, so a later change of a default applies to the new account too.

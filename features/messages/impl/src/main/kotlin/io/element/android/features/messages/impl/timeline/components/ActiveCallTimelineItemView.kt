@@ -30,6 +30,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ca.gureet.stonechat.features.messages.calls.LocalStonechatCallsHidden
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
@@ -121,7 +122,8 @@ internal fun ActiveCallTimelineItemView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
             ) {
-                if (!state.isJoined) {
+                // STONECHAT (M13b Neon audit M13-7): no way into a call while calls are hidden.
+                if (!state.isJoined && !LocalStonechatCallsHidden.current) {
                     Button(
                         text = stringResource(CommonStrings.action_join),
                         size = ButtonSize.Small,
