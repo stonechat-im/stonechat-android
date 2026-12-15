@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.networks.api.LoginState
 import ca.gureet.stonechat.features.networks.api.NetworkLogin
 import ca.gureet.stonechat.features.networks.api.NetworkLoginFlow
 import ca.gureet.stonechat.features.networks.api.RemoteProfile
+import ca.gureet.stonechat.features.networks.impl.origin.cleanBridgeText
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -33,7 +34,8 @@ internal fun LoginFlowDto.toLoginFlow(): NetworkLoginFlow {
 
 internal fun WhoamiDto.toWhoami() = Whoami(
     networkId = network?.networkId?.takeIf { it.isNotBlank() },
-    networkName = network?.displayname?.takeIf { it.isNotBlank() },
+    // The bridge picks this text, so it gets the same clean-up as the other bridge text: no control or direction marks, capped length.
+    networkName = network?.displayname?.let(::cleanBridgeText)?.takeIf { it.isNotBlank() },
     networkUrl = network?.networkUrl?.takeIf { it.isNotBlank() },
     networkIconMxcUrl = network?.networkIcon?.takeIf { it.isNotBlank() },
     beeperBridgeType = network?.beeperBridgeType,

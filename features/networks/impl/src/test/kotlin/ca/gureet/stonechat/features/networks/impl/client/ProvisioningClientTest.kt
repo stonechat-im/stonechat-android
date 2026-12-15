@@ -444,6 +444,20 @@ class ProvisioningClientTest {
     }
 
     @Test
+    fun `whoami network name is cleaned of control and direction characters and capped`() = io {
+        val base = BridgeFixtures.WHOAMI_V4
+        // A direction override, a new line and padding spaces come out. The JSON escapes decode to the real characters.
+        answer(200, base.replace("\"displayname\": \"WhatsApp\"", "\"displayname\": \"  What\\u202esApp\\n \""))
+        assertThat((client.whoami(bridgeUrl) as BridgeResult.Success).value.networkName).isEqualTo("WhatsApp")
+        // A name that is only such characters counts as missing, so the screens use their own fallback.
+        answer(200, base.replace("\"displayname\": \"WhatsApp\"", "\"displayname\": \"\\u202e\\n \""))
+        assertThat((client.whoami(bridgeUrl) as BridgeResult.Success).value.networkName).isNull()
+        // A very long name is cut to the same cap as the other bridge text.
+        answer(200, base.replace("\"displayname\": \"WhatsApp\"", "\"displayname\": \"${"A".repeat(200)}\""))
+        assertThat((client.whoami(bridgeUrl) as BridgeResult.Success).value.networkName).isEqualTo("A".repeat(32))
+    }
+
+    @Test
     fun `a whoami answer with invalid Matrix IDs is MalformedAnswer, so saved data is kept`() = io {
         val base = BridgeFixtures.WHOAMI_V4
         val bad = listOf(
