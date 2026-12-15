@@ -13,7 +13,9 @@ import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRowKind
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
+import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import kotlinx.collections.immutable.ImmutableList
@@ -40,6 +42,8 @@ internal class InboxSearchDataSource(
     coroutineScope: CoroutineScope,
     roomOrigins: RoomOrigins,
     bridgeRegistry: BridgeRegistry,
+    notificationSettingsService: NotificationSettingsService,
+    dateTimeObserver: DateTimeObserver,
 ) {
     private val list = InboxSmallList(
         roomListService = roomListService,
@@ -52,6 +56,8 @@ internal class InboxSearchDataSource(
         sessionCoroutineScope = coroutineScope,
         roomOrigins = roomOrigins,
         bridgeRegistry = bridgeRegistry,
+        notificationSettingsService = notificationSettingsService,
+        dateTimeObserver = dateTimeObserver,
     )
 
     /** The matching chats, in the SDK's order. Replays the latest list. */

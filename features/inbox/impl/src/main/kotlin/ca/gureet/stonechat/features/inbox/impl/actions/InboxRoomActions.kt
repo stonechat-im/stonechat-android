@@ -36,27 +36,30 @@ class InboxRoomActions(
      */
     suspend fun markAsRead(roomId: RoomId): Result<Unit> = withContext(dispatchers.io) {
         notificationCleaner.clearMessagesForRoom(client.sessionId, roomId)
-        val room = client.getRoom(roomId) ?: return@withContext roomNotFound(roomId)
+        val room = client.getRoom(roomId) ?: return@withContext roomNotFound()
         room.use {
-            it.setUnreadFlag(isUnread = false)
+            // Audit A01-9: Element drops the unread flag's result. Here both steps are tried, and a failure of either is the
+            // result, so the sheet's snackbar shows when the chat stays marked unread.
+            val flagResult = it.setUnreadFlag(isUnread = false)
             val receiptType = if (sessionPreferencesStore.isSendPublicReadReceiptsEnabled().first()) {
                 ReceiptType.READ
             } else {
                 ReceiptType.READ_PRIVATE
             }
-            it.markAsRead(receiptType)
+            val receiptResult = it.markAsRead(receiptType)
+            if (flagResult.isFailure) flagResult else receiptResult
         }
     }
 
     /** Element's `RoomListPresenter.markAsUnread`. */
     suspend fun markAsUnread(roomId: RoomId): Result<Unit> = withContext(dispatchers.io) {
-        val room = client.getRoom(roomId) ?: return@withContext roomNotFound(roomId)
+        val room = client.getRoom(roomId) ?: return@withContext roomNotFound()
         room.use { it.setUnreadFlag(isUnread = true) }
     }
 
     /** Element's `RoomListPresenter.setRoomIsFavorite`. */
     suspend fun setFavourite(roomId: RoomId, isFavourite: Boolean): Result<Unit> = withContext(dispatchers.io) {
-        val room = client.getRoom(roomId) ?: return@withContext roomNotFound(roomId)
+        val room = client.getRoom(roomId) ?: return@withContext roomNotFound()
         room.use { it.setIsFavorite(isFavourite) }
     }
 
@@ -70,10 +73,11 @@ class InboxRoomActions(
      * whether it is a direct chat. Both are read from the room's info, as `RoomDetailsPresenter` does.
      */
     suspend fun unmute(roomId: RoomId): Result<Unit> = withContext(dispatchers.io) {
-        val room = client.getRoom(roomId) ?: return@withContext roomNotFound(roomId)
+        val room = client.getRoom(roomId) ?: return@withContext roomNotFound()
         val info = room.use { it.roomInfoFlow.value }
         client.notificationSettingsService.unmuteRoom(roomId, isEncrypted = info.isEncrypted == true, isOneToOne = info.isDm)
     }
 
-    private fun roomNotFound(roomId: RoomId): Result<Unit> = Result.failure(IllegalStateException("Room $roomId not found"))
+    // Audit A01-1: no room ID in the message. It reaches the log and the crash report, and RULES section 4 keeps Matrix IDs out of both.
+    private fun roomNotFound(): Result<Unit> = Result.failure(IllegalStateException("Room not found"))
 }

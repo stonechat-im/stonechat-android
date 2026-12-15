@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.inbox.impl.requests
 
+import ca.gureet.stonechat.features.inbox.impl.FakeDateTimeObserver
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxRequestsDataSource
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxRowFactory
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
@@ -25,6 +26,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_ID_2
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
@@ -111,6 +113,8 @@ class RequestsPresenterTest {
             sessionCoroutineScope = backgroundScope,
             roomOrigins = FakeRoomOrigins(),
             bridgeRegistry = FakeBridgeRegistry(),
+            notificationSettingsService = FakeNotificationSettingsService(),
+            dateTimeObserver = FakeDateTimeObserver(),
         )
         dataSource.launchIn(backgroundScope)
         return RequestsPresenter(

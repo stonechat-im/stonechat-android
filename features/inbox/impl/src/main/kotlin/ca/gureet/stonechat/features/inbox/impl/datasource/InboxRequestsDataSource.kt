@@ -13,9 +13,11 @@ import ca.gureet.stonechat.features.networks.api.BridgeRegistry
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import kotlinx.collections.immutable.ImmutableList
@@ -44,6 +46,8 @@ class InboxRequestsDataSource(
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
     roomOrigins: RoomOrigins,
     bridgeRegistry: BridgeRegistry,
+    notificationSettingsService: NotificationSettingsService,
+    dateTimeObserver: DateTimeObserver,
 ) {
     private val list = InboxSmallList(
         roomListService = roomListService,
@@ -56,6 +60,8 @@ class InboxRequestsDataSource(
         sessionCoroutineScope = sessionCoroutineScope,
         roomOrigins = roomOrigins,
         bridgeRegistry = bridgeRegistry,
+        notificationSettingsService = notificationSettingsService,
+        dateTimeObserver = dateTimeObserver,
     )
 
     /** The invites, most recent first. Replays the latest list. */

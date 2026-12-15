@@ -30,6 +30,9 @@ appId: ca.gureet.stonechat.debug
     timeout: 60000
 - assertNotVisible:
     id: "stonechat-inbox-list"
+# Audit A01-25: the screen is the Requests list (and not the empty one).
+- assertVisible:
+    id: "stonechat-requests-list"
 - takeScreenshot: build/maestro/081-RequestsScreen
 - tapOn:
     text: "Decline"

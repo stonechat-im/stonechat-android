@@ -78,6 +78,8 @@ class OnboardingViewTest : RobolectricTestParameter() {
         ensureCalledOnce { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
+                    // STONECHAT (M9): the first account's welcome screen has no QR button; adding an account keeps Element's page.
+                    isAddingAccount = true,
                     canLoginWithQrCode = true,
                     eventSink = eventSink,
                 ),
@@ -98,6 +100,8 @@ class OnboardingViewTest : RobolectricTestParameter() {
         ensureCalledOnceWithParam(mustChooseAccountProvider) { callback ->
             setOnboardingView(
                 state = anOnBoardingState(
+                    // STONECHAT (M9): see the QR test above.
+                    isAddingAccount = true,
                     canLoginWithQrCode = true,
                     mustChooseAccountProvider = mustChooseAccountProvider,
                     eventSink = eventSink,

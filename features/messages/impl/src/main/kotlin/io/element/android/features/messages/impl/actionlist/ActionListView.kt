@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +116,7 @@ fun ActionListView(
     onVerifiedUserSendFailureClick: (TimelineItem.Event) -> Unit,
     modifier: Modifier = Modifier,
     networkName: String? = null, // STONECHAT (M11): the chat's network, named in the sheet
+    blurBehind: Boolean = false, // STONECHAT (A01-24): the chat is blurred behind the sheet, so the tint is the lighter one
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -166,7 +168,7 @@ fun ActionListView(
             onDismissRequest = ::onDismiss,
             modifier = modifier,
             scrollable = false,
-            scrimColor = actionScrimColor(), // STONECHAT (M11): graphite tint instead of Material's black
+            scrimColor = actionScrimColor(blurBehind = blurBehind), // STONECHAT (M11): graphite tint instead of Material's black
         ) {
             ActionListViewContent(
                 state = state,
@@ -202,6 +204,8 @@ private fun ActionListViewContent(
 
         is ActionListState.Target.Success -> {
             val actions = target.actions
+            // STONECHAT (A01-16): the summary is hidden from accessibility as in Element, except for the line that names the network.
+            val sentOnLine = networkName?.let { actionSentOnLine(it) }
             LazyColumn(
                 modifier = modifier.fillMaxWidth()
             ) {
@@ -214,7 +218,7 @@ private fun ActionListViewContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .clearAndSetSemantics {},
+                                .clearAndSetSemantics { sentOnLine?.let { contentDescription = it } },
                         )
                         if (target.event.messageShield != null) {
                             MessageShieldView(

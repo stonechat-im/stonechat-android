@@ -24,9 +24,17 @@ internal data class FirstRunFileDto(val shown: Boolean = false)
 
 /** Remembers in one small file that "Choose your networks" was shown. A missing or broken file reads as "not shown yet". */
 internal class FirstRunStore(private val file: SmallJsonFile<FirstRunFileDto>) {
-    suspend fun hasShown(): Boolean = file.read()?.shown == true
+    // Audit A01-11: the file's write reports no failure, so a full disk would show the grid again at every start. The mark
+    // is kept here too, and a failed write then costs one more showing after a restart, not one on every return to the inbox.
+    @Volatile
+    private var shownInMemory = false
 
-    suspend fun markShown() = file.write { FirstRunFileDto(shown = true) }
+    suspend fun hasShown(): Boolean = shownInMemory || file.read()?.shown == true
+
+    suspend fun markShown() {
+        shownInMemory = true
+        file.write { FirstRunFileDto(shown = true) }
+    }
 }
 
 @ContributesBinding(SessionScope::class)

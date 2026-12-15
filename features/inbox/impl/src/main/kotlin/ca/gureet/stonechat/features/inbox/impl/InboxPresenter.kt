@@ -64,6 +64,12 @@ import timber.log.Timber
 /** M7: a network chip's filter is applied again at most this often while its rooms are being found. */
 internal const val FILTER_REAPPLY_INTERVAL_MS = 1_000L
 
+/**
+ * Audit A01-6: a loaded list that shows no chat and has no request is the empty inbox only when it stays so this long:
+ * the list is empty for a moment while its first page and the filter arrive.
+ */
+internal const val EMPTY_INBOX_CONFIRM_MS = 1_000L
+
 @Inject
 class InboxPresenter(
     private val client: MatrixClient,
@@ -150,6 +156,10 @@ class InboxPresenter(
         val favourites by produceState<ImmutableList<InboxRow>>(initialValue = persistentListOf()) {
             favouritesDataSource.rows.collect { value = it }
         }
+        // Audit A01-5: the grid is on screen whatever the list's range is, so its rooms' networks are asked for too.
+        LaunchedEffect(favourites) {
+            dataSource.updateFavouriteRooms(favourites.map { it.roomId })
+        }
         val requestRows by produceState<ImmutableList<InboxRow>>(initialValue = persistentListOf()) {
             requestsDataSource.rows.collect { value = it }
         }
@@ -184,10 +194,19 @@ class InboxPresenter(
         // M7: the long-press sheet. M8a: also from the favourites grid.
         var menuRoomId by remember { mutableStateOf<RoomId?>(null) }
         // M8b: also from the search results. The row is looked up again on every change, so the items follow the room.
-        val rowMenu = menuRoomId?.let { roomId ->
-            val row = rows?.firstOrNull { it.roomId == roomId }
+        val liveMenuRow = menuRoomId?.let { roomId ->
+            rows?.firstOrNull { it.roomId == roomId }
                 ?: favourites.firstOrNull { it.roomId == roomId }
                 ?: (searchState.results as? InboxSearchResults.Rows)?.rows?.firstOrNull { it.roomId == roomId }
+        }
+        // Audit A01-7: the sheet stays open when the favourite switch is flipped, and the room may leave every loaded list
+        // then (an unfavourited chat older than the list's pages). The sheet keeps the last row it saw, not the defaults.
+        var lastMenuRow by remember { mutableStateOf<InboxRow?>(null) }
+        LaunchedEffect(liveMenuRow) {
+            if (liveMenuRow != null) lastMenuRow = liveMenuRow
+        }
+        val rowMenu = menuRoomId?.let { roomId ->
+            val row = liveMenuRow ?: lastMenuRow?.takeIf { it.roomId == roomId }
             InboxRowMenu(
                 roomId = roomId,
                 name = row?.name,
@@ -203,10 +222,11 @@ class InboxPresenter(
         }
 
         // M8b: an action runs after the sheet has closed; a failure shows a snackbar, as M5 does for invites.
-        fun runAction(name: String, roomId: RoomId, action: suspend () -> Result<Unit>) {
+        fun runAction(name: String, action: suspend () -> Result<Unit>) {
             coroutineScope.launch {
                 action().onFailure {
-                    Timber.e(it, "Inbox action $name failed for $roomId")
+                    // Audit A01-1: the exception's message can carry a room ID or a name, so only its type is logged.
+                    Timber.e("Inbox action $name failed: ${it.javaClass.simpleName}")
                     snackbarDispatcher.post(SnackbarMessage(CommonStrings.error_unknown))
                 }
             }
@@ -214,8 +234,20 @@ class InboxPresenter(
 
         // The same order as Element's room list: an empty loaded list wins, then the skeleton until rows arrive.
         // M7: with a chip on, an empty list is the filter's (a line and "Show all"), never the empty account.
+        // Audit A01-6: an account with only hidden rooms (a bridge's space and its bot's room) is empty too, once the list
+        // has stayed empty for a moment. Pending requests are reached from the Requests row, which the empty screen has not.
+        val noRoomsOnServer = (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0
+        val maybeNoChats = loadingState is RoomList.LoadingState.Loaded && rows?.isEmpty() == true
+        var noChatsConfirmed by remember { mutableStateOf(false) }
+        LaunchedEffect(maybeNoChats) {
+            noChatsConfirmed = false
+            if (maybeNoChats) {
+                delay(EMPTY_INBOX_CONFIRM_MS)
+                noChatsConfirmed = true
+            }
+        }
         val content = when {
-            selection.isAll && (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0 -> InboxContent.Empty
+            selection.isAll && requests == null && (noRoomsOnServer || (maybeNoChats && noChatsConfirmed)) -> InboxContent.Empty
             loadingState == RoomList.LoadingState.NotLoaded -> InboxContent.Loading
             else -> rows?.let { InboxContent.Rows(it) } ?: InboxContent.Loading
         }
@@ -273,19 +305,23 @@ class InboxPresenter(
                 }
                 is InboxEvent.MarkAsRead -> {
                     menuRoomId = null
-                    runAction("mark as read", event.roomId) { roomActions.markAsRead(event.roomId) }
+                    runAction("mark as read") { roomActions.markAsRead(event.roomId) }
                 }
                 is InboxEvent.MarkAsUnread -> {
                     menuRoomId = null
-                    runAction("mark as unread", event.roomId) { roomActions.markAsUnread(event.roomId) }
+                    runAction("mark as unread") { roomActions.markAsUnread(event.roomId) }
                 }
                 // The favourite item is a switch, as in Element: the sheet stays open and the switch follows the room.
-                is InboxEvent.SetFavourite -> runAction("favourite", event.roomId) {
-                    roomActions.setFavourite(event.roomId, event.isFavourite)
+                is InboxEvent.SetFavourite -> {
+                    // Audit A01-7: the switch shows the new value even when the room has left every list the sheet reads from.
+                    lastMenuRow = lastMenuRow?.takeIf { it.roomId == event.roomId }?.copy(isFavorite = event.isFavourite)
+                    runAction("favourite") {
+                        roomActions.setFavourite(event.roomId, event.isFavourite)
+                    }
                 }
                 is InboxEvent.SetMuted -> {
                     menuRoomId = null
-                    runAction("mute", event.roomId) {
+                    runAction("mute") {
                         if (event.isMuted) roomActions.mute(event.roomId) else roomActions.unmute(event.roomId)
                     }
                 }

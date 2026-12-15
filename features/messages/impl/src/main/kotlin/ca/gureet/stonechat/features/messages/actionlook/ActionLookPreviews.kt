@@ -97,7 +97,7 @@ internal fun StonechatActionBackdropPreview(@PreviewParameter(BlurSupportedProvi
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(actionScrimColor(blurSupported)),
+                .background(actionScrimColor(blurSupported, isLight = ElementTheme.colors.isLight)),
         )
     }
 }
@@ -124,6 +124,7 @@ internal fun StonechatActionSheetPreview(@PreviewParameter(NetworkNameProvider::
             onCustomReactionClick = {},
             onVerifiedUserSendFailureClick = {},
             networkName = networkName,
+            blurBehind = true,
         )
     }
 }

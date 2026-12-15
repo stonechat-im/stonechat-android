@@ -14,7 +14,9 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Preview states: 0 nothing connected (the mockup), 1 one connected (the footer says Done), 2 a signed-out network and
- * one that cannot be reached, 3 loading, 4 no network on the server, 5 could not ask.
+ * one that cannot be reached, 3 loading, 4 no network on the server, 5 could not ask. Audit A01-12 and A01-22, at the end
+ * as new states go: 6 networks from an earlier visit and the server could not be asked, 7 the same tiles while the server is
+ * asked again, 8 a login the bridge reports a problem for beside one signed out and one not available.
  */
 class PickNetworksStateProvider : PreviewParameterProvider<PickNetworksState> {
     override val values: Sequence<PickNetworksState>
@@ -40,6 +42,15 @@ class PickNetworksStateProvider : PreviewParameterProvider<PickNetworksState> {
             aPickNetworksState(tiles = persistentListOf(), isRefreshing = true, emptyReason = EmptyReason.LOADING),
             aPickNetworksState(tiles = persistentListOf(), emptyReason = EmptyReason.NONE_PUBLISHED),
             aPickNetworksState(tiles = persistentListOf(), emptyReason = EmptyReason.COULD_NOT_ASK),
+            aPickNetworksState(couldNotRefresh = true),
+            aPickNetworksState(isRefreshing = true),
+            aPickNetworksState(
+                tiles = persistentListOf(
+                    aTile("WhatsApp", TileStatus.NEEDS_ATTENTION, hasLoginProblem = true),
+                    aTile("Telegram", TileStatus.NEEDS_ATTENTION),
+                    aTile("Discord", TileStatus.UNAVAILABLE),
+                ),
+            ),
         )
 }
 
@@ -47,6 +58,7 @@ internal fun aTile(
     name: String = "WhatsApp",
     status: TileStatus = TileStatus.AVAILABLE,
     networkId: String = name.lowercase().replace(" ", ""),
+    hasLoginProblem: Boolean = false,
 ) = NetworkTile(
     bridgeUrl = "https://bridges.example.org/$networkId",
     networkId = networkId,
@@ -54,6 +66,7 @@ internal fun aTile(
     iconMxcUrl = null,
     status = status,
     reconnectLoginId = "login-$networkId".takeIf { status == TileStatus.NEEDS_ATTENTION },
+    hasLoginProblem = hasLoginProblem,
 )
 
 internal fun aPickNetworksState(
@@ -68,9 +81,11 @@ internal fun aPickNetworksState(
     isRefreshing: Boolean = false,
     emptyReason: EmptyReason? = null,
     eventSink: (PickNetworksEvent) -> Unit = {},
+    couldNotRefresh: Boolean = false,
 ) = PickNetworksState(
     tiles = tiles,
     isRefreshing = isRefreshing,
     emptyReason = emptyReason,
     eventSink = eventSink,
+    couldNotRefresh = couldNotRefresh,
 )

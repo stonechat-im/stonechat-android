@@ -31,6 +31,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ca.gureet.stonechat.features.inbox.impl.R
 import ca.gureet.stonechat.features.inbox.impl.model.InboxPreview
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.inbox.impl.ui.StonechatInboxTestTag
@@ -74,6 +75,8 @@ internal fun ChatRow(
             .height(INBOX_ROW_HEIGHT)
             .combinedClickable(
                 onClick = { onClick(row) },
+                // Audit A01-19: a screen reader says what holding the row does.
+                onLongClickLabel = stringResource(R.string.stonechat_inbox_long_click_label).takeIf { onLongClick != null },
                 onLongClick = onLongClick?.let { { it(row) } },
             )
             .padding(horizontal = ROW_SIDE_PADDING),

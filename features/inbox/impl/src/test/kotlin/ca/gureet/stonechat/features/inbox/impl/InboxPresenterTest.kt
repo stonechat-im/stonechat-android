@@ -501,6 +501,109 @@ class InboxPresenterTest {
     }
 
     @Test
+    fun `A01-5 - the favourites' networks are asked for, with the visible rooms' in one call`() = runTest {
+        val origins = FakeRoomOrigins()
+        val favourites = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID_2, name = "Family", isFavorite = true))),
+        )
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        val client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList }))
+        createPresenter(client, roomOrigins = origins, favouritesRoomList = favourites).test {
+            // The grid and the list arrive in either order: wait for a state that has both.
+            val state = consumeItemsUntilPredicate { it.favourites.isNotEmpty() && it.content is InboxContent.Rows }.last()
+            runCurrent()
+            assertThat(origins.resolveCalls.last()).containsExactly(A_ROOM_ID_2)
+            // The list's own call does not drop them: the queue of the first call is replaced by the second.
+            state.eventSink(InboxEvent.UpdateVisibleRange(0..0))
+            advanceTimeBy(1.seconds)
+            assertThat(origins.resolveCalls.last()).containsExactly(A_ROOM_ID_2, A_ROOM_ID).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-6 - an account with only hidden rooms is the empty state once the list has stayed empty for a moment`() = runTest {
+        // A bridge's space and its bot's room are on the server, and the inbox shows neither.
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(1)),
+        )
+        val client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList }))
+        createPresenter(client, bridgeRegistry = FakeBridgeRegistry(hiddenRoomIds = setOf(A_ROOM_ID))).test {
+            val before = consumeItemsUntilPredicate { (it.content as? InboxContent.Rows)?.rows?.isEmpty() == true }
+            assertThat(before.none { it.content == InboxContent.Empty }).isTrue()
+            advanceTimeBy(EMPTY_INBOX_CONFIRM_MS.milliseconds + 100.milliseconds)
+            assertThat(consumeItemsUntilPredicate { it.content == InboxContent.Empty }.last().content).isEqualTo(InboxContent.Empty)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-6 - a list that fills while it is being confirmed is not the empty state`() = runTest {
+        val summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID)))
+        val roomList = FakeDynamicRoomList(summaries = summaries, loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(2)))
+        val client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList }))
+        createPresenter(client, bridgeRegistry = FakeBridgeRegistry(hiddenRoomIds = setOf(A_ROOM_ID))).test {
+            consumeItemsUntilPredicate { (it.content as? InboxContent.Rows)?.rows?.isEmpty() == true }
+            advanceTimeBy(400.milliseconds)
+            summaries.value = listOf(aRoomSummary(roomId = A_ROOM_ID), aRoomSummary(roomId = A_ROOM_ID_2))
+            consumeItemsUntilPredicate { (it.content as? InboxContent.Rows)?.rows?.isNotEmpty() == true }
+            advanceTimeBy(EMPTY_INBOX_CONFIRM_MS.milliseconds * 2)
+            assertThat(consumeItemsUntilTimeout().none { it.content == InboxContent.Empty }).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-6 - pending requests keep the list, and with it the Requests row, though no chat shows`() = runTest {
+        val requests = MutableStateFlow(
+            listOf(aRoomSummary(roomId = A_ROOM_ID_2, currentUserMembership = CurrentUserMembership.INVITED, inviter = aRoomMember()))
+        )
+        val roomList = FakeDynamicRoomList(
+            summaries = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID))),
+            loadingState = MutableStateFlow(RoomList.LoadingState.Loaded(2)),
+        )
+        val client = FakeMatrixClient(roomListService = FakeRoomListService(createRoomListLambda = { roomList }))
+        createPresenter(
+            client,
+            bridgeRegistry = FakeBridgeRegistry(hiddenRoomIds = setOf(A_ROOM_ID)),
+            requestsRoomList = FakeDynamicRoomList(summaries = requests),
+        ).test {
+            consumeItemsUntilPredicate { it.requests != null && (it.content as? InboxContent.Rows)?.rows?.isEmpty() == true }
+            advanceTimeBy(EMPTY_INBOX_CONFIRM_MS.milliseconds * 2)
+            assertThat(consumeItemsUntilTimeout().none { it.content == InboxContent.Empty }).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-7 - the sheet keeps its chat's items when the chat leaves every list, and the favourite switch follows`() = runTest {
+        val favouriteList = MutableStateFlow(listOf(aRoomSummary(roomId = A_ROOM_ID_2, name = "Family", isFavorite = true, numUnreadMessages = 1)))
+        val favourites = FakeDynamicRoomList(summaries = favouriteList)
+        val room = FakeBaseRoom(setIsFavoriteResult = { Result.success(Unit) })
+        val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID_2, room) }
+        createPresenter(client, favouritesRoomList = favourites).test {
+            consumeItemsUntilPredicate { it.favourites.isNotEmpty() }.last().eventSink(InboxEvent.ShowRowMenu(A_ROOM_ID_2))
+            var menu = requireNotNull(consumeItemsUntilPredicate { it.rowMenu?.name == "Family" }.last().rowMenu)
+            assertThat(menu.hasNewContent).isTrue()
+            assertThat(menu.isFavorite).isTrue()
+            runCurrent()
+            // Unfavourited from the sheet: the grid drops the chat, which is in no other list, and the sheet stays the same.
+            favouriteList.value = emptyList()
+            val state = consumeItemsUntilPredicate { it.favourites.isEmpty() }.last()
+            state.eventSink(InboxEvent.SetFavourite(A_ROOM_ID_2, isFavourite = false))
+            menu = requireNotNull(consumeItemsUntilTimeout().lastOrNull()?.rowMenu ?: state.rowMenu)
+            assertThat(menu.name).isEqualTo("Family")
+            assertThat(menu.hasNewContent).isTrue()
+            assertThat(menu.isFavorite).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `M8b - leave closes the sheet and starts Element's leave flow with its confirmation`() = runTest {
         val leaveEvents = mutableListOf<LeaveRoomEvent>()
         createPresenter(leaveRoomEvents = leaveEvents).test {
@@ -571,6 +674,8 @@ class InboxPresenterTest {
             sessionCoroutineScope = backgroundScope,
             roomOrigins = roomOrigins,
             bridgeRegistry = bridgeRegistry,
+            notificationSettingsService = client.notificationSettingsService,
+            dateTimeObserver = FakeDateTimeObserver(),
         ),
         favouritesDataSource = InboxFavouritesDataSource(
             roomListService = FakeRoomListService(createRoomListLambda = { favouritesRoomList }),
@@ -579,6 +684,8 @@ class InboxPresenterTest {
             sessionCoroutineScope = backgroundScope,
             roomOrigins = roomOrigins,
             bridgeRegistry = bridgeRegistry,
+            notificationSettingsService = client.notificationSettingsService,
+            dateTimeObserver = FakeDateTimeObserver(),
         ),
         seenInvitesStore = seenInvitesStore,
         fullScreenIntentPermissionsPresenter = fullScreenIntentPermissionsPresenter,
@@ -589,6 +696,8 @@ class InboxPresenterTest {
             dispatchers = testCoroutineDispatchers(),
             roomOrigins = roomOrigins,
             bridgeRegistry = bridgeRegistry,
+            notificationSettingsService = client.notificationSettingsService,
+            dateTimeObserver = FakeDateTimeObserver(),
         ),
         roomActions = InboxRoomActions(
             client = client,

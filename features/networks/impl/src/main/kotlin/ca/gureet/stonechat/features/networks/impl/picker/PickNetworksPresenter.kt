@@ -80,6 +80,9 @@ internal class PickNetworksScreenPresenter(
             else -> EmptyReason.NONE_PUBLISHED
         }
 
+        // Audit A01-12: networks from an earlier visit are shown, and the server could not be asked now: say so, with a way to retry.
+        val couldNotRefresh = networks.isNotEmpty() && !isRefreshing && lastDiscovery == DiscoveryOutcome.COULD_NOT_ASK
+
         fun handleEvent(event: PickNetworksEvent) {
             when (event) {
                 PickNetworksEvent.Retry -> if (!isRefreshing) scope.refresh()
@@ -91,6 +94,7 @@ internal class PickNetworksScreenPresenter(
             isRefreshing = isRefreshing,
             emptyReason = emptyReason,
             eventSink = ::handleEvent,
+            couldNotRefresh = couldNotRefresh,
         )
     }
 }

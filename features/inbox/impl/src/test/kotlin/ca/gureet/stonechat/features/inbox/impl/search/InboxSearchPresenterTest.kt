@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.inbox.impl.search
 
+import ca.gureet.stonechat.features.inbox.impl.FakeDateTimeObserver
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxRowFactory
 import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
@@ -20,6 +21,7 @@ import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
@@ -147,13 +149,52 @@ class InboxSearchPresenterTest {
     }
 
     @Test
+    fun `A01-8 - an empty list from before the query is loading, not no match, until the list answers`() = runTest {
+        val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
+        val roomList = FakeDynamicRoomList(summaries = summaries)
+        createPresenter(FakeRoomListService(createRoomListLambda = { roomList })).test {
+            awaitItem().eventSink(InboxSearchEvent.Open)
+            consumeItemsUntilPredicate { it.isActive }.last().queryState.edit { replace(0, length, "club") }
+            runCurrent()
+            // The filter is set 200 ms later. The list has not answered: this must not read as "No chats match".
+            advanceTimeBy(SEARCH_DEBOUNCE_MS.milliseconds + 100.milliseconds)
+            assertThat(expectMostRecentItem().results).isEqualTo(InboxSearchResults.Loading)
+            // The answer: rows.
+            summaries.value = listOf(aRoomSummary(roomId = roomId(1), name = "Book club"))
+            val state = consumeItemsUntilPredicate { (it.results as? InboxSearchResults.Rows)?.rows?.isNotEmpty() == true }.last()
+            assertThat((state.results as InboxSearchResults.Rows).rows.map { it.roomId }).containsExactly(roomId(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `A01-8 - an answer that is empty ends the wait at once`() = runTest {
+        val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
+        val roomList = FakeDynamicRoomList(summaries = summaries)
+        createPresenter(FakeRoomListService(createRoomListLambda = { roomList })).test {
+            awaitItem().eventSink(InboxSearchEvent.Open)
+            consumeItemsUntilPredicate { it.isActive }.last().queryState.edit { replace(0, length, "club") }
+            runCurrent()
+            advanceTimeBy(SEARCH_DEBOUNCE_MS.milliseconds + 100.milliseconds)
+            assertThat(expectMostRecentItem().results).isEqualTo(InboxSearchResults.Loading)
+            // The list sends again (a new, still empty list): well before the wait would have ended.
+            summaries.value = listOf(aRoomSummary(roomId = roomId(1), name = "Not a match", currentUserMembership = CurrentUserMembership.INVITED, inviter = aRoomMember()))
+            val state = consumeItemsUntilPredicate { it.results == InboxSearchResults.Rows(persistentListOf()) }.last()
+            assertThat(state.results).isEqualTo(InboxSearchResults.Rows(persistentListOf()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a query with no match is an empty result, the clear button and closing clear the query`() = runTest {
         val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
         val roomList = FakeDynamicRoomList(summaries = summaries)
         createPresenter(FakeRoomListService(createRoomListLambda = { roomList })).test {
             awaitItem().eventSink(InboxSearchEvent.Open)
             consumeItemsUntilPredicate { it.isActive }.last().queryState.edit { replace(0, length, "zzz") }
-            advanceTimeBy(300.milliseconds)
+            // Audit A01-8: the list sends nothing for a query that matches nothing (it was empty before), so "No chats match" comes
+            // after the wait for an answer.
+            advanceTimeBy(300.milliseconds + SEARCH_RESULTS_WAIT_MS.milliseconds)
             var state = consumeItemsUntilPredicate { it.results == InboxSearchResults.Rows(persistentListOf()) }.last()
             // The clear button empties the field and keeps the search open.
             state.eventSink(InboxSearchEvent.ClearQuery)
@@ -186,6 +227,8 @@ class InboxSearchPresenterTest {
         dispatchers = testCoroutineDispatchers(),
         roomOrigins = roomOrigins,
         bridgeRegistry = bridgeRegistry,
+        notificationSettingsService = FakeNotificationSettingsService(),
+        dateTimeObserver = FakeDateTimeObserver(),
     )
 }
 

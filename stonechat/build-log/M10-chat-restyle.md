@@ -21,6 +21,8 @@ CI on the code commit `fce35338` (workflow run 48186871797 and the rig run 48186
 
 Compared by eye (Night): the subtitle sits under the name in secondary text, the hint reads "Message on WhatsApp", and the incoming bubbles are graphite and the outgoing ones a dark coral tint, as the mockup text in `app-screens.md` describes. The mockup `Chat.dc.html` itself was not readable from this workspace.
 
+Not recorded: the outcome of the last smoke run before the squash-merge (audit A01-26). The smoke line above ends on the failure in `02_firstrun` and defers to the pull request's checks, so the repository alone cannot say whether smoke passed at the merge.
+
 Not verified: a phone; the real MessagesView (the previews draw the top bar, composer and bubbles separately, not the whole screen); a real WhatsApp group's member count; the smoke flows do not assert the new title or hint.
 
 ## Changes

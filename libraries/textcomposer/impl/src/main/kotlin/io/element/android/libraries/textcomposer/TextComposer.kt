@@ -163,7 +163,9 @@ fun TextComposer(
     } else if (composerMode is MessageComposerMode.Attachment || composerMode is MessageComposerMode.EditCaption) {
         stringResource(id = R.string.rich_text_editor_composer_caption_placeholder)
     } else {
-        normalModePlaceholder ?: stringResource(id = R.string.rich_text_editor_composer_placeholder)
+        // STONECHAT (A01-14): only the normal mode takes the network hint; an edit and a reply keep Element's "Message".
+        normalModePlaceholder.takeIf { composerMode is MessageComposerMode.Normal }
+            ?: stringResource(id = R.string.rich_text_editor_composer_placeholder)
     }
     val canSendTextMessage = markdown.isNotBlank() || composerMode is MessageComposerMode.Attachment
 
@@ -171,7 +173,8 @@ fun TextComposer(
         is TextEditorState.Rich -> {
             val coroutineScope = rememberCoroutineScope()
             val view = LocalView.current
-            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError) {
+            // STONECHAT (A01-14): the placeholder is a key, so a network that is found after the chat opens changes it.
+            remember(state.richTextEditorState, composerMode, onResetComposerMode, onError, placeholder) {
                 @Composable {
                     TextInputBox(
                         modifier = Modifier
