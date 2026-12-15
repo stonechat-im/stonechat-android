@@ -117,3 +117,12 @@ On a phone, in this order:
 4. `01_signin` now fails when the first-run picker does not open after a sign-in. If the app froze at start (the M4 ANR, which a slow emulator shows after a sign-in) the runner restarts it and runs `01b_first_run_picker`, which holds the same picker steps; keep the two in step. `02_firstrun` runs after a restart of the app, so it cannot see the picker: its picker block is dead code. If the picker is changed to show later or not at all, change `01_signin` and `01b_first_run_picker` with it.
 5. `actionScrimColor(blurBehind)` is the one place for the sheet's tint; callers that do not blur their list leave `blurBehind` false.
 6. Open questions 1 to 3 above are the owner's or the Director's.
+
+## Follow-up (2026-12-15): the three open questions, answered by the owner
+
+The owner answered the three questions of Problems 1 to 3, and this is the follow-up pull request (status: in progress; the section is filled in as the work is done).
+
+1. A01-17: the inbox's "Waiting for network" card stays, and Element's "Offline" strip is hidden on the inbox. `LoggedInFlowNode.View` tells `ConnectivityIndicatorContainer` the device is online while the inbox (`NavTarget.Home`) is the active target (Element file, three lines, in the ledger). The strip stays on every other screen of the signed-in app (a chat, Settings). The Requests screen and the Set up notifications screen are inside the inbox's own flow, so they lose the strip too and have no card: they show no offline sign. Not tested by a unit test (the node has none); not seen on a phone.
+2. A01-19: the favourites cells share the width when four of 76 dp do not fit (`favouriteCellWidth`), and the avatar shrinks with its cell (`favouriteAvatarSize`), so the grid fits a window as narrow as the cells allow (a 240 dp window gives 56 dp cells and 44 dp avatars). A window wide enough for four cells is laid out as before. New preview `FavouritesGridNarrowPreview` (a 240 dp window, light and dark) and `FavouritesGridTest`.
+3. A01-23: the network name is cleaned where `Whoami.networkName` is read, so the chips, the badges and the chat screen all get a clean name. Waits for pull request #21, which edits that file.
+

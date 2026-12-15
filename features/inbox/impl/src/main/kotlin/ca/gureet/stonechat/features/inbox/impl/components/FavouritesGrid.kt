@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.gureet.stonechat.features.inbox.impl.R
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
@@ -61,6 +63,15 @@ private val DOT_RING = 2.dp
 private val DOT_SIZE = 10.dp + DOT_RING * 2
 
 /**
+ * Follow-up to audit A01-19: a cell is [CELL_WIDTH] wide when there is room for four of them, and shrinks to share the
+ * width when there is not (a split screen, a small window). [available] is the grid's width inside its side padding.
+ */
+internal fun favouriteCellWidth(available: Dp): Dp = minOf(CELL_WIDTH, available / FAVOURITES_PER_ROW)
+
+/** The avatar shrinks with its cell, so a cell of [CELL_WIDTH] keeps [FAVOURITE_AVATAR_SIZE]. */
+internal fun favouriteAvatarSize(cellWidth: Dp): Dp = FAVOURITE_AVATAR_SIZE * (cellWidth / CELL_WIDTH)
+
+/**
  * M8a: the favourites grid: up to eight chats, four to a row, directly on the background. Each has a 60 dp avatar, the
  * network badge (M7's, at the avatar's bottom right), an unread dot at the top right while the chat is highlighted, and
  * a 12 sp label, medium and bright when unread, regular and secondary when read. A row with fewer than four keeps the
@@ -73,24 +84,30 @@ internal fun FavouritesGrid(
     onLongClick: (RoomId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .stonechatInboxTestTag(StonechatInboxTestTag.FAVOURITES)
             .fillMaxWidth()
             .padding(horizontal = GRID_SIDE_PADDING, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        favourites.chunked(FAVOURITES_PER_ROW).forEach { line ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                repeat(FAVOURITES_PER_ROW) { index ->
-                    val row = line.getOrNull(index)
-                    if (row == null) {
-                        Spacer(modifier = Modifier.width(CELL_WIDTH))
-                    } else {
-                        FavouriteCell(row = row, onClick = onClick, onLongClick = onLongClick)
+        // The constraints are those inside the padding, so this is the width the four cells share.
+        val cellWidth = favouriteCellWidth(maxWidth)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            favourites.chunked(FAVOURITES_PER_ROW).forEach { line ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    repeat(FAVOURITES_PER_ROW) { index ->
+                        val row = line.getOrNull(index)
+                        if (row == null) {
+                            Spacer(modifier = Modifier.width(cellWidth))
+                        } else {
+                            FavouriteCell(row = row, cellWidth = cellWidth, onClick = onClick, onLongClick = onLongClick)
+                        }
                     }
                 }
             }
@@ -101,14 +118,16 @@ internal fun FavouritesGrid(
 @Composable
 private fun FavouriteCell(
     row: InboxRow,
+    cellWidth: Dp,
     onClick: (RoomId) -> Unit,
     onLongClick: (RoomId) -> Unit,
 ) {
     val isUnread = row.unread.isHighlighted
+    val avatarSize = favouriteAvatarSize(cellWidth)
     Column(
         modifier = Modifier
             .stonechatInboxTestTag(StonechatInboxTestTag.FAVOURITE)
-            .width(CELL_WIDTH)
+            .width(cellWidth)
             .combinedClickable(
                 onClick = { onClick(row.roomId) },
                 onLongClickLabel = stringResource(R.string.stonechat_inbox_long_click_label),
@@ -116,11 +135,11 @@ private fun FavouriteCell(
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.size(FAVOURITE_AVATAR_SIZE)) {
+        Box(modifier = Modifier.size(avatarSize)) {
             Avatar(
                 avatarData = row.avatarData,
                 avatarType = AvatarType.Room(heroes = row.heroes, isTombstoned = row.isTombstoned),
-                forcedAvatarSize = FAVOURITE_AVATAR_SIZE,
+                forcedAvatarSize = avatarSize,
             )
             if (isUnread) {
                 UnreadIndicatorAtom(
@@ -165,4 +184,13 @@ internal class FavouritesGridProvider : PreviewParameterProvider<Int> {
 @Composable
 internal fun FavouritesGridPreview(@PreviewParameter(FavouritesGridProvider::class) count: Int) = ElementPreview {
     FavouritesGrid(favourites = previewFavourites(count), onClick = {}, onLongClick = {})
+}
+
+/** Follow-up to audit A01-19: eight favourites in a window 240 dp wide (a split screen), where the cells share the width. */
+@PreviewsDayNight
+@Composable
+internal fun FavouritesGridNarrowPreview() = ElementPreview {
+    Box(modifier = Modifier.width(240.dp)) {
+        FavouritesGrid(favourites = previewFavourites(8), onClick = {}, onLongClick = {})
+    }
 }
