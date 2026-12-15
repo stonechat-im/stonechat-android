@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import ca.gureet.stonechat.core.StonechatHidden
+import ca.gureet.stonechat.features.messages.calls.LocalStonechatCallsHidden
 import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
@@ -275,6 +276,8 @@ class MessagesNode(
         CompositionLocalProvider(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
             LocalEventContentValidationState provides eventContentValidationCache,
+            // STONECHAT (M13b Neon audit M13-7): the timeline's Join button.
+            LocalStonechatCallsHidden provides StonechatHidden.ELEMENT_CALL,
         ) {
             val state = presenter.present()
 

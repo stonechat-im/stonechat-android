@@ -24,4 +24,10 @@ object StonechatHidden {
 
     /** Poll in the composer's attachment sheet: bridges do not carry polls. Polls others sent still show. */
     const val POLL_CREATION = true
+
+    /**
+     * Element Call: there is no call server. The call buttons, an incoming call's ringing screen and the timeline's Join button are
+     * gone (Neon audit M13-7). Read by `StonechatElementCallEntryPoint` and the chat nodes.
+     */
+    const val ELEMENT_CALL = true
 }
