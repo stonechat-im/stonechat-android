@@ -13,6 +13,7 @@ import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.client.BridgeUser
 import ca.gureet.stonechat.features.networks.impl.client.ChatCapabilities
 import io.element.android.libraries.matrix.api.core.RoomId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -34,6 +35,10 @@ internal class FakeBridgeChatApi : BridgeChatApi {
     /** Login ID and identifier of every [createDm]. */
     val created = mutableListOf<Pair<String, String>>()
 
+    /** How many calls of [createDm] were given up while they waited. */
+    var cancelled = 0
+        private set
+
     override suspend fun chatCapabilities(bridgeUrl: String): BridgeResult<ChatCapabilities> =
         capabilities[bridgeUrl] ?: BridgeResult.Success(ChatCapabilities(createDm = true, lookupPhone = true, contactList = true))
 
@@ -46,7 +51,12 @@ internal class FakeBridgeChatApi : BridgeChatApi {
 
     override suspend fun createDm(bridgeUrl: String, loginId: String, identifier: String): BridgeResult<BridgeUser> {
         created += loginId to identifier
-        createGate?.await()
+        try {
+            createGate?.await()
+        } catch (e: CancellationException) {
+            cancelled++
+            throw e
+        }
         return createResult
     }
 }

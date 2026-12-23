@@ -31,6 +31,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -90,6 +91,7 @@ internal class NewChatScreenPresenter(
         val scope = rememberCoroutineScope()
         val networks by backend.networks.collectAsState()
         var startAction by remember { mutableStateOf<AsyncAction<RoomId>>(AsyncAction.Uninitialized) }
+        var startJob by remember { mutableStateOf<Job?>(null) }
 
         val all = remember(networks) { newChatAccounts(networks) }
         // An account is offered until its bridge says it cannot start chats.
@@ -155,7 +157,11 @@ internal class NewChatScreenPresenter(
                     // One chat at a time: a second tap while the bridge works does nothing.
                     if (startAction is AsyncAction.Loading) return
                     startAction = AsyncAction.Loading
-                    scope.launch { startAction = start(account, event.identifier, event.who) }
+                    startJob = scope.launch { startAction = start(account, event.identifier, event.who) }
+                }
+                NewChatEvent.CancelStart -> {
+                    startJob?.cancel()
+                    if (startAction is AsyncAction.Loading) startAction = AsyncAction.Uninitialized
                 }
                 NewChatEvent.Retry -> retries++
                 NewChatEvent.ClearQuery -> queryState.clearText()

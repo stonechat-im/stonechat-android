@@ -153,6 +153,44 @@ class NewChatPresenterTest {
     }
 
     @Test
+    fun `cancelling ends the wait for the bridge, and another chat can be started`() = runTest {
+        val backend = aBackend()
+        backend.chatApi.createGate = CompletableDeferred()
+        NewChatScreenPresenter(backend).test {
+            val listed = awaitState { it.people is People.Found }
+            listed.eventSink(NewChatEvent.Start("15550101", "Bo"))
+            val working = awaitState { it.startAction is AsyncAction.Loading }
+            working.eventSink(NewChatEvent.CancelStart)
+            val cancelled = awaitState { it.startAction is AsyncAction.Uninitialized }
+            assertThat(backend.chatApi.cancelled).isEqualTo(1)
+            assertThat(cancelled.titles()).containsExactly("Al", "Bo").inOrder()
+
+            backend.chatApi.createGate = null
+            cancelled.eventSink(NewChatEvent.Start("15550102", "Al"))
+            awaitState { it.startAction is AsyncAction.Success }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(backend.chatApi.created.map { it.second }).containsExactly("15550101", "15550102").inOrder()
+        assertThat(backend.entered).containsExactly(A_DM_ROOM)
+    }
+
+    @Test
+    fun `cancelling just as the chat is there does not take it back`() = runTest {
+        val backend = aBackend()
+        NewChatScreenPresenter(backend).test {
+            val listed = awaitState { it.people is People.Found }
+            listed.eventSink(NewChatEvent.Start("15550101", "Bo"))
+            val done = awaitState { it.startAction is AsyncAction.Success }
+            done.eventSink(NewChatEvent.CancelStart)
+            // Any later state shows it.
+            done.eventSink(NewChatEvent.SelectAccount(done.accounts[1].key))
+            val later = awaitState { it.selectedKey == done.accounts[1].key }
+            assertThat(later.startAction).isEqualTo(done.startAction)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a chat that cannot be joined says it was made`() = runTest {
         val backend = aBackend()
         backend.canEnter = false
