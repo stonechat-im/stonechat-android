@@ -22,7 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -66,9 +68,10 @@ fun NetworksListView(
     onOpenRoom: (RoomId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val latestOnOpenRoom by rememberUpdatedState(onOpenRoom)
     state.botChatToOpen?.let { roomId ->
         LaunchedEffect(roomId) {
-            onOpenRoom(roomId)
+            latestOnOpenRoom(roomId)
             state.eventSink(NetworksListEvent.BotChatOpened)
         }
     }
