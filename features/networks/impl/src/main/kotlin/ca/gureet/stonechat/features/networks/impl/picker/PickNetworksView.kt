@@ -44,12 +44,9 @@ import ca.gureet.stonechat.features.networks.impl.R
 import ca.gureet.stonechat.features.networks.impl.list.EmptyReason
 import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
 import ca.gureet.stonechat.libraries.stonechatui.StonechatPillButton
+import ca.gureet.stonechat.libraries.stonechatui.network.NetworkAvatar
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
-import io.element.android.libraries.designsystem.components.avatar.Avatar
-import io.element.android.libraries.designsystem.components.avatar.AvatarData
-import io.element.android.libraries.designsystem.components.avatar.AvatarSize
-import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
@@ -200,11 +197,7 @@ private fun Tile(tile: NetworkTile, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.alpha(dim)) {
-            Avatar(
-                avatarData = AvatarData(id = tile.networkId, name = tile.name, url = tile.iconMxcUrl, size = AvatarSize.RoomListItem),
-                avatarType = AvatarType.User,
-                forcedAvatarSize = TILE_SIZE,
-            )
+            NetworkAvatar(networkId = tile.networkId, name = tile.name, iconMxcUrl = tile.iconMxcUrl, size = TILE_SIZE)
             if (tile.status == TileStatus.CONNECTED) {
                 Box(
                     modifier = Modifier
