@@ -1,0 +1,67 @@
+# Copyright (c) 2026 gureet
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Please see LICENSE files in the repository root for full details.
+
+# "Message the bot", as `smoker`: Settings, Networks, a Dummy account's sheet. The user has no management room yet, so
+# the app makes a chat with the bot; the bridge marks it as the management room and says so there. Back returns to
+# Networks, and asking again opens that same chat: a new one would be greeted without the word "marked".
+appId: ca.gureet.stonechat.debug
+---
+- tapOn:
+    text: "Wait"
+    optional: true
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: "home_screen-settings"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "home_screen-settings"
+    timeout: 60000
+- tapOn:
+    id: "home_screen-settings"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-settings-networks"
+    timeout: 20000
+- tapOn:
+    id: "stonechat-settings-networks"
+- extendedWaitUntil:
+    visible: "Dummy"
+    timeout: 90000
+- tapOn: "Dummy"
+- extendedWaitUntil:
+    visible: "Message the bot"
+    timeout: 20000
+- takeScreenshot: build/maestro/210-BotSheet
+- tapOn: "Message the bot"
+- extendedWaitUntil:
+    visible: "(?s).*marked as your management room.*"
+    timeout: 90000
+- takeScreenshot: build/maestro/211-BotChat
+# The first back may only close the keyboard.
+- repeat:
+    times: 3
+    while:
+      notVisible: "Connected"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- extendedWaitUntil:
+    visible: "Connected"
+    timeout: 20000
+- tapOn: "Dummy"
+- extendedWaitUntil:
+    visible: "Message the bot"
+    timeout: 20000
+- tapOn: "Message the bot"
+- extendedWaitUntil:
+    visible: "(?s).*marked as your management room.*"
+    timeout: 90000
