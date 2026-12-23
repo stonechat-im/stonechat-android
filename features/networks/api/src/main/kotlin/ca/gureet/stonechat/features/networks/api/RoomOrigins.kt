@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.networks.api
 
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -26,6 +27,13 @@ interface RoomOrigins {
      * bridge info or a manual tag that have at least one room.
      */
     val networks: StateFlow<List<NetworkBadge>>
+
+    /**
+     * The bots of the bridge each room was detected on, by the bridge's space tree or the room's own bridge info. The chat
+     * screen uses it to decide which encryption warnings a bridge explains, so a manual tag never adds a bot (a tag of
+     * "none" removes the room).
+     */
+    val bridgeBots: StateFlow<Map<RoomId, Set<UserId>>>
 
     /** Where a room's badge came from, or null when it has none. */
     fun sourceOf(roomId: RoomId): OriginSource?

@@ -211,3 +211,5 @@ M12 (more login steps) edited no Element file: the forms, the runner and the err
 ## Emulator smoke test
 
 `stonechat/smoke/` and the job `smoke` in `stonechat-build.yml` (T1) install the debug APK on an emulator and sign in to the test rig. It edits no Element file. See `stonechat/smoke/README.md`.
+| `features/messages/impl/src/main/kotlin/io/element/android/features/messages/impl/timeline/factories/TimelineItemsFactory.kt` | The built items pass through `BridgeShields`, which removes the "sender does not match" warning where the room's own bridge explains it. One constructor parameter, one changed line, one import. | F02 |
+| `features/messages/impl/src/test/kotlin/io/element/android/features/messages/impl/fixtures/TimelineItemsFactoryFixtures.kt` | Passes `BridgeShields` to the changed constructor. | F02 |

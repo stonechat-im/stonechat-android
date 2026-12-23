@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline.factories
 
+import ca.gureet.stonechat.features.messages.shields.BridgeShields
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -40,6 +41,8 @@ class TimelineItemsFactory(
     private val dispatchers: CoroutineDispatchers,
     private val virtualItemFactory: TimelineItemVirtualFactory,
     private val timelineItemGrouper: TimelineItemGrouper,
+    // STONECHAT (F02): hides the encryption warning a room's own bridge explains.
+    private val bridgeShields: BridgeShields,
 ) {
     @AssistedFactory
     interface Creator {
@@ -62,7 +65,8 @@ class TimelineItemsFactory(
         }
     }
 
-    val timelineItems: Flow<ImmutableList<TimelineItem>> = _timelineItems.distinctUntilChanged()
+    // STONECHAT (F02): a bridge's messages all trip "sender does not match"; see BridgeShields.
+    val timelineItems: Flow<ImmutableList<TimelineItem>> = bridgeShields.apply(_timelineItems).distinctUntilChanged()
 
     suspend fun replaceWith(timelineItems: List<MatrixTimelineItem>) = withContext(dispatchers.computation) {
         lock.withLock {
