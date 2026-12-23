@@ -13,16 +13,16 @@ What each bridge offers follows what it announces. Read from the sources of the 
 
 ## How it was verified
 
-CI on `fd13ac73`, everything green:
+CI on `d3f9838a`, everything green:
 
-- `fdroid` debug build. Networks unit tests: 591, 0 failed, 8 skipped (the rig tests, which run in the rig workflow), including `NewChatModelTest` (8), `NewChatPresenterTest` (8), `JoinChatRoomTest` (3) and the new cases in `ProvisioningClientTest`. The other unit test steps of the build job passed too.
+- `fdroid` debug build. Networks unit tests: 594, 0 failed, 8 skipped (the rig tests, which run in the rig workflow), including `NewChatModelTest` (8), `NewChatPresenterTest` (10), `NewChatViewTest` (1), `JoinChatRoomTest` (3) and the new cases in `ProvisioningClientTest`. The other unit test steps of the build job passed too.
 - Rig workflow: `BridgeRigTest` 8 of 8. Against the test bridge the M17 case read the capabilities, listed two contacts, searched, made a chat by a contact's Matrix ID and another by a typed name (both arrived as invites and could be joined), checked the contacts' names afterwards, and got "Login not found" for an unknown login.
 - Emulator smoke: every flow passed. `20_new_chat` listed the test bridge's two contacts, opened a chat from a contact and one from a typed name, and went to Element's Start chat by the Matrix chip and back. As in other runs, the first sign-in flow needed the harness's one restart.
-- Previews rendered. Images (read from a job log, since this branch is not `m/NN-slug`), under `img/M17/`: `stonechat_NewChatView_{Day,Night}_0` to `_8`: contacts, a new number, a number without its country code, search results, before a search, loading, bridge unreachable, chat being made, number not on the network.
+- Previews rendered. Images (read from a job log, since this branch is not `m/NN-slug`), under `img/M17/`: `stonechat_NewChatView_{Day,Night}_0` to `_8`: contacts, a new number, a number without its country code, search results, before a search, loading, bridge unreachable, chat being made, number not on the network. `_7`, chat being made, shows the Cancel button.
 
 Earlier runs on this pull request failed for three reasons, all dealt with: Robolectric could not download its Android jar in some build job steps (network, gone on the next run); the file added to the test bridge did not name its contacts, so one was renamed to its ID when a chat was made; and the smoke flow expected "New room", which Stonechat hides.
 
-Not verified: anything on a phone; a real WhatsApp or Instagram bridge; the typed phone number path end to end (the test bridge looks up names, not numbers; the number rules and the request are unit tested).
+Not verified: anything on a phone; a real WhatsApp or Instagram bridge; the typed phone number path end to end (the test bridge looks up names, not numbers; the number rules and the request are unit tested); Back during "Starting chat" (the test presses Cancel; Back relies on the dialog's default); what a real bridge does with a chat whose wait was cancelled.
 
 ## Changes
 
@@ -31,6 +31,7 @@ New, in `features/networks`:
 - `api`: `NewChatEntryPoint`.
 - `impl/client`: `ContactModels.kt` (`BridgeChatApi`, the capability and person types); `ProvisioningClient` calls `v3/capabilities`, `v3/contacts`, `v3/search_users` and `v3/create_dm`.
 - `impl/newchat`: the screen (model, state, presenter, view, nodes, entry point).
+- `impl/build.gradle.kts`: the usual setup for Compose screen tests, for `NewChatViewTest`, the first one of this module.
 - Rig: `stonechat/testrig/dummy/stonechat_people.go` gives the test bridge a two-person contact list, a search and the capabilities; `rig.sh` adds it to its copy of dummybridge.
 - Smoke: flow `20_new_chat.yaml`.
 
