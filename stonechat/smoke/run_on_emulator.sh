@@ -22,9 +22,8 @@ cd "$OUT" || exit 1
 
 # M4 runs 2 and 3: right after boot, "System UI isn't responding" and then "Pixel Launcher isn't responding"
 # covered the app and broke the sign-in flow. Give the system a minute to settle after boot before the app
-# starts. (Run 4 tried hide_error_dialogs instead: the system then kills an app that is not responding rather
-# than asking, and Element's notification-channel setup on the main thread made the app itself time out once,
-# so the app vanished. The flows tap "Wait" on that dialog, as in T1, so the dialogs stay on.)
+# starts. The flows tap "Wait" on the dialogs that still come. (Not hide_error_dialogs: the system then kills an app
+# that is not responding rather than asking.)
 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
 sleep 60
 adb shell input keyevent KEYCODE_HOME
@@ -65,6 +64,12 @@ dump_screen() { # dump_screen label
   adb shell dumpsys window windows | tr -d '\r' | grep -E "Window #.*(MainActivity|PinUnlockActivity)" | cut -c1-200 | head -n 8
 }
 
+# Audit A02-5: when the app itself stops responding, that is a bug, also if it goes on after "Wait", so it fails the run.
+# (The app froze in 13 of 32 sign-ins, and restarting it once hid that. editInBackground is the fix.)
+app_freezes() { # app_freezes: prints the system's log lines that say the app stopped responding
+  grep -E "ANR in $APP" "$LOG" | cut -c1-200
+}
+
 run_flows() { # run_flows label flows...  (extra env, such as another username, comes from the caller)
   local label=$1; shift
   local f rc
@@ -74,23 +79,10 @@ run_flows() { # run_flows label flows...  (extra env, such as another username, 
     "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f" "$HERE/flows/$f.yaml"
     rc=$?
     dump_screen "$label-$f"
-    if [ $rc -ne 0 ] && { [ "$f" = 02_firstrun ] || [ "$f" = 01_signin ]; }; then
-      # M4 runs 4, 6 and 10: the app can stay stuck at start in Element's DefaultNotificationChannels (runBlocking on
-      # the main thread), and tapping "Wait" does not free it. The session is saved by then, so restart the app once
-      # and try the first-run screens again. A second failure is real.
-      # Audit A01-2: 01_signin now also waits for the first-run picker, which a frozen app cannot show. It is not run
-      # again from the sign-in (a second sign-in of the same user meets the identity screen first): 01b_first_run_picker
-      # checks the picker on the restarted app, where the prompt, never marked shown while the app was frozen, opens.
-      local again=$f
-      [ "$f" = 01_signin ] && again=01b_first_run_picker
-      echo "=== [$label] flow $f FAILED (exit $rc); restarting the app and trying it once more ($again)"
-      adb shell am force-stop "$APP"
-      sleep 5
-      adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-      sleep 20
-      "$MAESTRO" test "${RUN_ENV[@]}" --debug-output "/tmp/maestro-$label-$f-retry" "$HERE/flows/$again.yaml"
-      rc=$?
-      dump_screen "$label-$f-retry"
+    if [ -n "$(app_freezes)" ]; then
+      echo "=== [$label] the app stopped responding during flow $f (its main thread is in the ANR traces below):"
+      app_freezes
+      [ $rc -eq 0 ] && rc=1
     fi
     if [ $rc -ne 0 ]; then
       echo "=== [$label] flow $f FAILED (exit $rc)"
@@ -172,14 +164,14 @@ wait_for_screen() { # wait_for_screen regex seconds: waits until a text on scree
 hide_in_recents_off() { # hide_in_recents_off label: stores the "Hide content in recent apps" switch as off, then restarts the app
   # M13b: the switch is on by default, and while it is on Maestro's takeScreenshot fails (gRPC UNKNOWN: Android gives no
   # image of a secure window), which broke 02_firstrun in the first M13b run. So after sign-in, once the session is saved
-  # (any first-run screen, the inbox, Element's "No distributors available" error dialog that covers the app after
-  # sign-in on the emulator (round 2 waited for the screens under it), or the "isn't responding" dialog), the harness writes the switch's DataStore
+  # (any first-run screen, the inbox, or Element's "No distributors available" error dialog that covers the app after
+  # sign-in on the emulator (round 2 waited for the screens under it)), the harness writes the switch's DataStore
   # file through run-as (a debug build) and restarts the app. The bytes are a protobuf PreferenceMap with one entry,
   # "hide_in_recents" = false (map entry 0x0a, key 0x0a, value 0x12 holding boolean field 1 = 0). 14_privacy turns the
   # switch on through the screen and 14b off again, each followed by check_secure_flag.
   local label=$1
   echo "--- [$label] storing Hide content in recent apps = off"
-  wait_for_screen "Confirm your digital identity|Choose your networks|Search|Help improve|Allow notifications|No distributors available|isn't responding" 180 || return 1
+  wait_for_screen "Confirm your digital identity|Choose your networks|Search|Help improve|Allow notifications|No distributors available" 180 || return 1
   adb shell am force-stop "$APP"
   printf '\x0a\x15\x0a\x0fhide_in_recents\x12\x02\x08\x00' \
     | adb shell "run-as $APP sh -c 'mkdir -p files/datastore && cat > files/datastore/stonechat_privacy.preferences_pb'" || return 1
@@ -223,7 +215,7 @@ kill "$LOGCAT_PID" 2>/dev/null
 # Never print lines that could hold a token or password.
 SAFE='access_token|authorization|password'
 echo "=== system log: ANR and process kills for the app"
-grep -E "ANR in|Input dispatching timed out|am_anr|Process .*ca.gureet.stonechat.debug.*(died|killed)|lowmemorykiller|Reason:" "$LOG" | cut -c1-300 | tail -n 15
+grep -E "ANR in|Input dispatching timed out|am_anr|Process .*ca.gureet.stonechat.debug.*(died|killed)|lowmemorykiller|ActivityManager.*Reason:" "$LOG" | cut -c1-300 | tail -n 15
 echo "=== ANR traces, main thread (needs a rootable emulator image)"
 adb root > /dev/null 2>&1
 for t in $(adb shell 'ls /data/anr 2>/dev/null' | tr -d '\r' | tail -n 1); do
