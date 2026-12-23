@@ -20,7 +20,7 @@ class FakeLauncherComponents(
     override fun isEnabled(icon: LauncherIcon): Boolean = enabled[icon] == true
 
     override fun setEnabled(icon: LauncherIcon, enabled: Boolean) {
-        if (failOn == (icon to enabled)) error("Simulated package manager failure")
+        if (failOn == icon to enabled) error("Simulated package manager failure")
         changes += icon to enabled
         this.enabled[icon] = enabled
     }
@@ -93,7 +93,10 @@ class LauncherIconSwitcherTest {
     @Test
     fun `ensureMatches says nothing was set again when the change failed`() {
         // Neon audit M13-15.
-        val components = FakeLauncherComponents(enabled = mutableMapOf(LauncherIcon.Coral to true, LauncherIcon.Graphite to false), failOn = LauncherIcon.Graphite to true)
+        val components = FakeLauncherComponents(
+            enabled = mutableMapOf(LauncherIcon.Coral to true, LauncherIcon.Graphite to false),
+            failOn = LauncherIcon.Graphite to true,
+        )
         assertThat(LauncherIconSwitcher(components).ensureMatches(LauncherIcon.Graphite)).isFalse()
     }
 

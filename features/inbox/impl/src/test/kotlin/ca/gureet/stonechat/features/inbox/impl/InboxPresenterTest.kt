@@ -7,8 +7,9 @@
 
 package ca.gureet.stonechat.features.inbox.impl
 
-import ca.gureet.stonechat.features.push.api.PushBanner
-import ca.gureet.stonechat.features.push.test.FakePushStatusService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
 import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.appearance.test.FakeFavouritesSettings
@@ -26,10 +27,10 @@ import ca.gureet.stonechat.features.networks.api.ManualTag
 import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
+import ca.gureet.stonechat.features.networks.test.FakeNetworksSummary
 import ca.gureet.stonechat.features.networks.test.FakeRoomOrigins
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import ca.gureet.stonechat.features.push.api.PushBanner
+import ca.gureet.stonechat.features.push.test.FakePushStatusService
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.test.InMemorySeenInvitesStore
@@ -64,10 +65,10 @@ import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.test.sync.FakeSyncService
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.push.api.battery.aBatteryOptimizationState
-import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.push.test.notifications.FakeNotificationCleaner
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.WarmUpRule
@@ -426,6 +427,38 @@ class InboxPresenterTest {
     }
 
     @Test
+    fun `the signed-out banner names one network at a time, and closing it lasts while that network stays signed out`() = runTest {
+        val encryptionService = FakeEncryptionService()
+        val networksSummary = FakeNetworksSummary()
+        createPresenter(
+            client = FakeMatrixClient(encryptionService = encryptionService),
+            networksSummary = networksSummary,
+        ).test {
+            encryptionService.emitRecoveryState(RecoveryState.DISABLED)
+            consumeItemsUntilPredicate { it.banner == InboxBanner.SET_UP_RECOVERY }
+            // It comes before the recovery banner.
+            networksSummary.signedOutNetworks.value = listOf("WhatsApp", "Signal")
+            var state = consumeItemsUntilPredicate { it.banner == InboxBanner.NETWORK_SIGNED_OUT }.last()
+            assertThat(state.signedOutNetwork).isEqualTo("WhatsApp")
+            // The view navigates; the presenter has nothing to do for the button.
+            state.eventSink(InboxEvent.BannerAction(InboxBanner.NETWORK_SIGNED_OUT))
+            state.eventSink(InboxEvent.DismissBanner(InboxBanner.NETWORK_SIGNED_OUT))
+            state = consumeItemsUntilPredicate { it.signedOutNetwork == "Signal" }.last()
+            assertThat(state.banner).isEqualTo(InboxBanner.NETWORK_SIGNED_OUT)
+            state.eventSink(InboxEvent.DismissBanner(InboxBanner.NETWORK_SIGNED_OUT))
+            consumeItemsUntilPredicate { it.banner == InboxBanner.SET_UP_RECOVERY }
+
+            // WhatsApp is signed in again: nothing shows, and Signal stays closed. Signed out once more, it shows again.
+            networksSummary.signedOutNetworks.value = listOf("Signal")
+            assertThat(consumeItemsUntilTimeout().none { it.banner == InboxBanner.NETWORK_SIGNED_OUT }).isTrue()
+            networksSummary.signedOutNetworks.value = listOf("WhatsApp", "Signal")
+            state = consumeItemsUntilPredicate { it.banner == InboxBanner.NETWORK_SIGNED_OUT }.last()
+            assertThat(state.signedOutNetwork).isEqualTo("WhatsApp")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `M8a - the permission banners show in order and send their own events`() = runTest {
         val fullScreenEvents = mutableListOf<FullScreenIntentPermissionsEvent>()
         val batteryEvents = mutableListOf<BatteryOptimizationEvent>()
@@ -480,7 +513,10 @@ class InboxPresenterTest {
     @Test
     fun `M8b - mark as unread and mute close the sheet and act on the room, the favourite switch leaves it open`() = runTest {
         val favouriteCalls = mutableListOf<Boolean>()
-        val room = FakeBaseRoom(setIsFavoriteResult = { favouriteCalls += it; Result.success(Unit) })
+        val room = FakeBaseRoom(setIsFavoriteResult = {
+            favouriteCalls += it
+            Result.success(Unit)
+        })
         val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, room) }
         createPresenter(client).test {
             awaitItem().eventSink(InboxEvent.ShowRowMenu(A_ROOM_ID))
@@ -672,6 +708,7 @@ class InboxPresenterTest {
         batteryOptimizationPresenter: Presenter<BatteryOptimizationState> = Presenter { aBatteryOptimizationState() },
         searchRoomList: FakeDynamicRoomList = FakeDynamicRoomList(),
         leaveRoomEvents: MutableList<LeaveRoomEvent> = mutableListOf(),
+        networksSummary: FakeNetworksSummary = FakeNetworksSummary(),
         pushStatusService: FakePushStatusService = FakePushStatusService(),
         favouritesSettings: FakeFavouritesSettings = FakeFavouritesSettings(),
     ) = InboxPresenter(
@@ -728,6 +765,7 @@ class InboxPresenterTest {
             dispatchers = testCoroutineDispatchers(),
         ),
         leaveRoomPresenter = Presenter { RecordingLeaveRoomState(leaveRoomEvents) },
+        networksSummary = networksSummary,
         pushStatusService = pushStatusService,
         favouritesSettings = favouritesSettings,
     )
@@ -739,7 +777,7 @@ private class RecordingLeaveRoomState(private val events: MutableList<LeaveRoomE
 }
 
 private fun RoomListFilter.hasIdentifiers(): Boolean =
-    this is RoomListFilter.Identifiers || (this is RoomListFilter.All && filters.any { it is RoomListFilter.Identifiers })
+    this is RoomListFilter.Identifiers || this is RoomListFilter.All && filters.any { it is RoomListFilter.Identifiers }
 
 private val WHATSAPP = NetworkBadge(networkId = "whatsapp", name = "WhatsApp", iconMxcUrl = null)
 private val TELEGRAM = NetworkBadge(networkId = "telegram", name = "Telegram", iconMxcUrl = null)

@@ -49,7 +49,13 @@ class AutoLockTimerTest {
     @Test
     fun `the choices are the brief's, in order`() {
         assertThat(AutoLock.entries.map { it.delay }).containsExactly(
-            Duration.ZERO, 30.seconds, 1.minutes, 2.minutes, 5.minutes, 15.minutes, 1.hours,
+            Duration.ZERO,
+            30.seconds,
+            1.minutes,
+            2.minutes,
+            5.minutes,
+            15.minutes,
+            1.hours,
         ).inOrder()
     }
 

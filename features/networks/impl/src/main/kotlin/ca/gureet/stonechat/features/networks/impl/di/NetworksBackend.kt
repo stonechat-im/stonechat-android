@@ -13,8 +13,8 @@ import ca.gureet.stonechat.features.networks.api.RefreshResult
 import ca.gureet.stonechat.features.networks.impl.client.BridgeLoginApi
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.client.Whoami
-import io.element.android.libraries.matrix.api.core.UserId
 import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
+import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the Networks screens need from the session, so that their presenters can be tested with a fake. */

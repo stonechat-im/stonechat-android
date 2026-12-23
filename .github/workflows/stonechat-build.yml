@@ -143,6 +143,10 @@ jobs:
       - name: Unit tests of the text composer (A01 audit)
         if: ${{ !cancelled() }}
         run: ./gradlew :libraries:textcomposer:impl:testDebugUnitTest --tests '*TextComposerEndButtonTest*' --stacktrace --no-configuration-cache
+      # Audit A02-5: saving the server's name at the sign-in must not wait for the main thread, or the app can freeze there.
+      - name: Unit tests of the app settings store (A02 audit)
+        if: ${{ !cancelled() }}
+        run: ./gradlew :libraries:preferences:impl:testDebugUnitTest --stacktrace --no-configuration-cache
       - name: Unit tests of the Element messages tests of the files the A01 audit edited
         if: ${{ !cancelled() }}
         run: ./gradlew :features:messages:impl:testDebugUnitTest --tests '*PinnedMessagesListViewTest*' --tests '*ActionListPresenterTest*' --tests '*MessageComposerPresenterTest*' --tests '*TimelineViewTest*' --tests '*DefaultMessagesEntryPointTest*' --stacktrace --no-configuration-cache
@@ -187,6 +191,8 @@ jobs:
           # Audit A01: login, the composer and the chat screen.
           python3 -I stonechat/scripts/junit_summary.py features/login --failures | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I stonechat/scripts/junit_summary.py libraries/textcomposer --failures | tee -a "$GITHUB_STEP_SUMMARY"
+          # Audit A02: the app settings store.
+          python3 -I stonechat/scripts/junit_summary.py libraries/preferences --failures | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I stonechat/scripts/junit_summary.py features/messages --failures | tee -a "$GITHUB_STEP_SUMMARY"
           # M14: push.
           python3 -I stonechat/scripts/junit_summary.py features/push --failures | tee -a "$GITHUB_STEP_SUMMARY"
@@ -209,6 +215,7 @@ jobs:
             features/inbox/impl/build/test-results/
             features/login/impl/build/test-results/
             libraries/textcomposer/impl/build/test-results/
+            libraries/preferences/impl/build/test-results/
             features/messages/impl/build/test-results/
             features/appearance/impl/build/test-results/
             libraries/designsystem/build/test-results/

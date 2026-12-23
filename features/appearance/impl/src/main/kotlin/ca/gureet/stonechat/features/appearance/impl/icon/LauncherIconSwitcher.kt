@@ -10,6 +10,7 @@ package ca.gureet.stonechat.features.appearance.impl.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import timber.log.Timber
 
 /** The package manager seam: whether a launcher alias is enabled, and enabling or disabling it without killing the app. */
@@ -33,7 +34,7 @@ class LauncherIconSwitcher(private val components: LauncherComponents) {
     fun current(): LauncherIcon? = enabledIcons().singleOrNull()
 
     /** Shows [icon]: enables its alias, then disables the others. A failure is returned, not thrown. */
-    fun apply(icon: LauncherIcon): Result<Unit> = runCatching {
+    fun apply(icon: LauncherIcon): Result<Unit> = runCatchingExceptions {
         if (!components.isEnabled(icon)) {
             components.setEnabled(icon, true)
         }

@@ -181,20 +181,24 @@ private fun CreateRoomActionButtonsList(
         contentPadding = lazyColumnContentPadding,
     ) {
         // STONECHAT (M13b): "Create room" is hidden (StonechatHidden.CREATE_ROOM, passed in by StartChatNode).
-        if (showCreateRoom) item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_plus,
-                text = stringResource(id = R.string.screen_create_room_action_create_room),
-                onClick = onNewRoomClick,
-            )
+        if (showCreateRoom) {
+            item {
+                CreateRoomActionButton(
+                    iconRes = CompoundDrawables.ic_compound_plus,
+                    text = stringResource(id = R.string.screen_create_room_action_create_room),
+                    onClick = onNewRoomClick,
+                )
+            }
         }
         // STONECHAT (M13b): the room directory is hidden (StonechatHidden.ROOM_DIRECTORY, passed in by StartChatNode).
-        if (showRoomDirectory) item {
-            CreateRoomActionButton(
-                iconRes = CompoundDrawables.ic_compound_list_bulleted,
-                text = stringResource(id = R.string.screen_room_directory_search_title),
-                onClick = onRoomDirectorySearchClick,
-            )
+        if (showRoomDirectory) {
+            item {
+                CreateRoomActionButton(
+                    iconRes = CompoundDrawables.ic_compound_list_bulleted,
+                    text = stringResource(id = R.string.screen_room_directory_search_title),
+                    onClick = onRoomDirectorySearchClick,
+                )
+            }
         }
         item {
             CreateRoomActionButton(

@@ -26,7 +26,7 @@ appId: ca.gureet.stonechat.debug
           direction: DOWN
           timeout: 60000
       - tapOn: ${SMOKE_CHAT1}
-      # Opening a room can be slow on the emulator; the app may also show "isn't responding" here.
+      # Opening a room can be slow on the emulator, which may also show "isn't responding" here.
       - repeat:
           times: 3
           while:

@@ -58,12 +58,8 @@ class PinUnlockActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         bindings<PinUnlockBindings>().inject(this)
-        // STONECHAT (M13b Neon audit M13-3): the PIN screen is never in a screenshot, a screen recording or a cast. Not in a debuggable
-        // build: in CI (flow 15, twice) the PIN typed on this screen by the smoke harness was refused while the window was secure, and
-        // the cause was not found. Release builds are not debuggable, so they have the flag.
-        if (!buildMeta.isDebuggable) {
-            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        // STONECHAT (M13b Neon audit M13-3, audit A02-19): the PIN screen is never in a screenshot, a screen recording or a cast.
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         val presenter = presenterFactory.create(forDeviceUnlock = false)
         setContent {
             val colors by remember {

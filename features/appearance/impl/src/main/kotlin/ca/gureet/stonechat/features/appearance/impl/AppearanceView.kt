@@ -32,8 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
@@ -54,15 +54,6 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.collections.immutable.toImmutableList
 import ca.gureet.stonechat.appicon.R as AppIconR
-
-/** Test tags of the Appearance screen, seen by UI Automator and Maestro as resource IDs. */
-object StonechatAppearanceTestTag {
-    const val THEME = "stonechat-appearance-theme"
-    const val ICON_CORAL = "stonechat-appearance-icon-coral"
-    const val ICON_GRAPHITE = "stonechat-appearance-icon-graphite"
-    const val FAVOURITES_SIZE = "stonechat-appearance-favourites-size"
-    const val FAVOURITES_COUNT = "stonechat-appearance-favourites-count"
-}
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {

@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.libraries.uiStrings)
     implementation(projects.libraries.network)
     implementation(projects.libraries.sessionStorage.api)
+    implementation(projects.services.appnavstate.api)
     implementation(libs.coroutines.core)
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp.okhttp)

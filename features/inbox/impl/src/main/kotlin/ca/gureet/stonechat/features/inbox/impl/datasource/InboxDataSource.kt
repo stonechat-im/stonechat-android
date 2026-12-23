@@ -33,11 +33,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -83,6 +83,7 @@ class InboxDataSource(
         source = RoomList.Source.All,
         coroutineScope = sessionCoroutineScope,
     )
+
     // M7: rows as the cache builds them, before the hide rules and the badges. Rebuilt only when summaries change.
     private val cachedRowsFlow = MutableSharedFlow<ImmutableList<InboxRow>>(replay = 1)
 

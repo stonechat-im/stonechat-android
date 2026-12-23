@@ -377,7 +377,8 @@ class CookieLoginCollectorTest {
     @Test
     fun `the cookie header parser keeps values as they are`() {
         assertThat(CookieLoginCollector.parseCookieHeader("a=1; b = 2 ;c==x; d; =e; a=again; f="))
-            .containsExactly("a", "1", "b", "2", "c", "=x", "f", "").inOrder()
+            .containsExactly("a", "1", "b", "2", "c", "=x", "f", "")
+            .inOrder()
     }
 
     @Test

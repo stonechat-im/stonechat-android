@@ -52,4 +52,42 @@ class DefaultNetworksSummaryTest {
         // Connected: a (connected) and c (reconnecting). Needs attention: b (signed out) and the unreachable bridge.
         assertThat(DefaultNetworksSummary(registry).counts().first()).isEqualTo(NetworksCount(connected = 2, needsAttention = 2))
     }
+
+    @Test
+    fun `the networks that signed the user out are named once each, whatever else is wrong with the others`() = runTest {
+        val signedOut = aNetworkLogin(id = "a", state = LoginState.BadCredentials)
+        val registry = FakeBridgeRegistry(
+            networks = listOf(
+                aNetwork(bridgeUrl = "https://bridges.example.org/whatsapp", name = "WhatsApp", logins = listOf(aNetworkLogin(id = "b"), signedOut)),
+                aNetwork(bridgeUrl = "https://bridges.example.org/whatsapp-2", name = "WhatsApp", logins = listOf(signedOut)),
+                aNetwork(
+                    bridgeUrl = "https://bridges.example.org/signal",
+                    name = "Signal",
+                    logins = listOf(aNetworkLogin(id = "c", state = LoginState.TransientDisconnect), aNetworkLogin(id = "d", state = LoginState.UnknownError)),
+                ),
+                // Signed out before the bridge went down: still so.
+                aNetwork(
+                    bridgeUrl = "https://bridges.example.org/telegram",
+                    name = "Telegram",
+                    logins = listOf(signedOut),
+                    reachability = BridgeReachability.UNREACHABLE,
+                ),
+                aNetwork(bridgeUrl = "https://bridges.example.org/discord", name = "Discord", logins = emptyList()),
+            ),
+        )
+        assertThat(DefaultNetworksSummary(registry).signedOutNetworks().first()).containsExactly("WhatsApp", "Telegram").inOrder()
+    }
+
+    @Test
+    fun `a sign-out that was only saved is not named until the bridge was asked again`() = runTest {
+        val saved = aNetwork(
+            name = "WhatsApp",
+            logins = listOf(aNetworkLogin(state = LoginState.BadCredentials)),
+            reachability = BridgeReachability.NOT_CHECKED,
+        )
+        val registry = FakeBridgeRegistry(networks = listOf(saved))
+        assertThat(DefaultNetworksSummary(registry).signedOutNetworks().first()).isEmpty()
+        registry.networks.value = listOf(saved.copy(reachability = BridgeReachability.REACHABLE))
+        assertThat(DefaultNetworksSummary(registry).signedOutNetworks().first()).containsExactly("WhatsApp")
+    }
 }

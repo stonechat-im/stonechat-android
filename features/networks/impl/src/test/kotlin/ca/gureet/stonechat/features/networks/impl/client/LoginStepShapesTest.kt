@@ -31,7 +31,7 @@ class LoginStepShapesTest {
             userInput(
                 """{"type": "phone_number", "id": "phone_number", "name": {"text": "Phone number"},
                    "description": {"text": "Include the country code"}, "placeholder": {"text": "+44 7700 900123"},
-                   "autofill_domain": "telegram.org", "pattern": "^\\+[0-9]+$", "min_length": 8, "max_length": 16}"""
+                   "autofill_domain": "telegram.org", "pattern": "^\\+[0-9]+$", "min_length": 8, "max_length": 16}""".trimIndent()
             )
         ) as LoginStep.UserInput
         val field = step.fields.single()
@@ -47,14 +47,18 @@ class LoginStepShapesTest {
 
     @Test
     fun `a code step that can go back decodes`() {
-        val step = decode(userInput("""{"type": "2fa_code", "id": "code", "name": {"text": "Code"}}""", extra = """, "can_cancel": true""")) as LoginStep.UserInput
+        val step = decode(
+            userInput("""{"type": "2fa_code", "id": "code", "name": {"text": "Code"}}""", extra = """, "can_cancel": true""")
+        ) as LoginStep.UserInput
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.TWO_FACTOR_CODE)
         assertThat(step.canCancel).isTrue()
     }
 
     @Test
     fun `a two-step password step and a token step decode`() {
-        val password = decode(userInput("""{"type": "password", "id": "password", "name": {"text": "Password"}, "description": {"text": "Hint: x"}}""")) as LoginStep.UserInput
+        val password = decode(
+            userInput("""{"type": "password", "id": "password", "name": {"text": "Password"}, "description": {"text": "Hint: x"}}""")
+        ) as LoginStep.UserInput
         assertThat(password.fields.single().type).isEqualTo(InputFieldType.PASSWORD)
         assertThat(password.fields.single().description).isEqualTo(LocalizedText("Hint: x"))
         val token = decode(userInput("""{"type": "token", "id": "token", "name": "Token"}""")) as LoginStep.UserInput
@@ -67,7 +71,7 @@ class LoginStepShapesTest {
         val step = decode(
             userInput(
                 """{"type": "select", "id": "method", "name": {"text": "Method"},
-                   "options": ["sms", {"value": "call", "label": {"text": "Phone call"}}, {"value": "app"}]}"""
+                   "options": ["sms", {"value": "call", "label": {"text": "Phone call"}}, {"value": "app"}]}""".trimIndent()
             )
         ) as LoginStep.UserInput
         assertThat(step.fields.single().options).containsExactly(
@@ -87,7 +91,7 @@ class LoginStepShapesTest {
                      "info": {"mimetype": "image/png", "w": 96, "h": 32, "size": 12}},
                     {"type": "m.file", "filename": "empty.bin"},
                     null
-                ]""",
+                ]""".trimIndent(),
             )
         ) as LoginStep.UserInput
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.CAPTCHA_CODE)
@@ -104,7 +108,9 @@ class LoginStepShapesTest {
 
     @Test
     fun `null attachments and an unknown field type decode`() {
-        val step = decode(userInput("""{"type": "telepathy", "id": "mind", "name": {"text": "Think"}}""", extra = """, "attachments": null""")) as LoginStep.UserInput
+        val step = decode(
+            userInput("""{"type": "telepathy", "id": "mind", "name": {"text": "Think"}}""", extra = """, "attachments": null""")
+        ) as LoginStep.UserInput
         assertThat(step.attachments).isEmpty()
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.UNKNOWN)
         assertThat(step.fields.single().rawType).isEqualTo("telepathy")
@@ -149,7 +155,15 @@ class LoginStepShapesTest {
 
     @Test
     fun `the login error codes keep their code, for the screen to word them`() {
-        assertThat(error("""{"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)", "com.beeper.login_error_kind": "user_account"}""", 403))
+        assertThat(
+            error(
+                """
+                    {"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)",
+                     "com.beeper.login_error_kind": "user_account"}
+                """.trimIndent(),
+                403,
+            )
+        )
             .isEqualTo(BridgeError.ServerError(403, LoginErrorCodes.TOO_MANY_LOGINS, "Maximum number of logins exceeded (1)", LoginErrorKind.USER_ACCOUNT))
         assertThat(error("""{"errcode": "FI.MAU.BRIDGE.LOGIN_LOST", "error": "lost"}""", 410))
             .isEqualTo(BridgeError.ServerError(410, LoginErrorCodes.LOGIN_LOST, "lost"))

@@ -107,6 +107,8 @@ fun InboxView(
     onConnectNetworkClick: () -> Unit = {},
     // M14: the push banner's "Set up".
     onSetUpPushClick: () -> Unit = {},
+    // The signed-out banner's "Open Networks".
+    onNetworksClick: () -> Unit = {},
 ) {
     // Above the search switch, so the list keeps its place while the search is open.
     val lazyListState = rememberLazyListState()
@@ -116,7 +118,9 @@ fun InboxView(
             InboxBanner.CONFIRM_RECOVERY_KEY -> onConfirmRecoveryKeyClick()
             InboxBanner.PUSH_NOT_SET_UP,
             InboxBanner.PUSH_NOTIFICATIONS_OFF,
-            InboxBanner.PUSH_DISTRIBUTOR_GONE -> onSetUpPushClick()
+            InboxBanner.PUSH_DISTRIBUTOR_GONE,
+            InboxBanner.PUSH_FAILED -> onSetUpPushClick()
+            InboxBanner.NETWORK_SIGNED_OUT -> onNetworksClick()
             InboxBanner.OFFLINE,
             InboxBanner.FULL_SCREEN_INTENT,
             InboxBanner.BATTERY_OPTIMIZATION -> state.eventSink(InboxEvent.BannerAction(banner))
@@ -128,6 +132,7 @@ fun InboxView(
                 banner = banner,
                 onActionClick = onBannerAction,
                 onDismissClick = { state.eventSink(InboxEvent.DismissBanner(it)) },
+                signedOutNetwork = state.signedOutNetwork,
             )
         }
     }

@@ -1,0 +1,126 @@
+# Copyright (c) 2026 gureet
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Please see LICENSE files in the repository root for full details.
+
+# M13b, audit A02-19: the second half of the app lock check, from the unlock screen that 15 leaves. The PIN and the app shows
+# again; a cold start with the PIN set shows the unlock screen, then the app (audit S5). Then App lock again (Element asks
+# for the PIN first), Remove PIN, and the row says "Off" again.
+# The keypad taps say retryTapIfNoChange: false. By default Maestro taps a second time when neither the screen's texts nor a
+# screenshot changed. The keypad's dots are not text, and a secure window gives no screenshot, so it typed 2255 for 2580.
+appId: ca.gureet.stonechat.debug
+---
+- tapOn:
+    text: "2"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "5"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "8"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "0"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-privacy-app-lock|home_screen-settings"
+    timeout: 30000
+- assertNotVisible: "Forgot PIN\\?"
+# Audit S5: a cold start with the PIN set. The splash holds, then Element's unlock screen, then the app.
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Forgot PIN\\?"
+    timeout: 60000
+- tapOn:
+    text: "2"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "5"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "8"
+    retryTapIfNoChange: false
+- tapOn:
+    text: "0"
+    retryTapIfNoChange: false
+# After a cold start Element shows its "No distributors available" error dialog on the CI emulator (no push distributor),
+# as in 02_firstrun: dismiss it with OK.
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-privacy-app-lock|home_screen-settings|dialog-positive"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: ".*No distributors available.*"
+    commands:
+      - tapOn:
+          id: "dialog-positive"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-privacy-app-lock|home_screen-settings"
+    timeout: 30000
+- assertNotVisible: "Forgot PIN\\?"
+# Back to Privacy and security if the app came back elsewhere.
+- runFlow:
+    when:
+      visible:
+        id: "home_screen-settings"
+    commands:
+      - tapOn:
+          id: "home_screen-settings"
+      - scrollUntilVisible:
+          element:
+            id: "stonechat-settings-privacy"
+          direction: DOWN
+          timeout: 20000
+      - tapOn:
+          id: "stonechat-settings-privacy"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-privacy-app-lock"
+    timeout: 20000
+# Remove the PIN. Element asks for it first.
+- tapOn:
+    id: "stonechat-privacy-app-lock"
+- extendedWaitUntil:
+    visible: "Forgot PIN\\?|Remove PIN"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Forgot PIN\\?"
+    commands:
+      - tapOn: "2"
+      - tapOn: "5"
+      - tapOn: "8"
+      - tapOn: "0"
+- extendedWaitUntil:
+    visible: "Remove PIN"
+    timeout: 20000
+- tapOn: "Remove PIN"
+- extendedWaitUntil:
+    visible:
+      id: "dialog-positive"
+    timeout: 10000
+- tapOn:
+    id: "dialog-positive"
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: "stonechat-privacy-app-lock"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-privacy-app-lock"
+    timeout: 20000
+- assertVisible: "Off"
+- assertNotVisible:
+    id: "stonechat-privacy-auto-lock"
+# The PIN is gone, so the window is no longer held secure (the harness stored the switch as off).
+- takeScreenshot: build/maestro/151-AppLockOff

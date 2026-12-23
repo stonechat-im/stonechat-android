@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.networks.impl.login.web
 
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -303,8 +304,7 @@ class WebSessionScopeTest {
     fun `if the profile cannot be made, close never wipes the default profile (Neon 2)`() {
         val store = FakeWebSessionStore(createFails = true)
         val scope = aScope(store, useProfile = true)
-        val thrown = runCatching { scope.open(onReady = {}) }.exceptionOrNull()
-        assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
+        assertThrows(IllegalStateException::class.java) { scope.open(onReady = {}) }
         scope.close()
         assertThat(store.calls.filter { it.startsWith("wipe") }).isEmpty()
         assertThat(scope.isClosed).isTrue()

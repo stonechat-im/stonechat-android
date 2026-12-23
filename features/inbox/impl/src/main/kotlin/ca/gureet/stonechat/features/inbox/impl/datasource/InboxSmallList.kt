@@ -58,8 +58,8 @@ internal fun shouldLoadMore(size: Int, askedAt: Int, pageSize: Int, maxRows: Int
  * Audit A01-4: like the main list, the rows are built again when notification settings change (a muted chat's icon and
  * unread dot) and when the date or time zone changes (the time texts), for as long as [launchIn]'s scope is active.
  *
- * @param pageAll load page after page until the list stops filling them, up to [maxRows] (the Requests screen shows every
- *   invite and its row shows their count). Off for a list that shows its first page only.
+ * With [pageAll] it loads page after page until the list stops filling them, up to [maxRows] (the Requests screen shows
+ * every invite and its row shows their count). Without, it shows its first page only.
  */
 internal class InboxSmallList(
     roomListService: RoomListService,

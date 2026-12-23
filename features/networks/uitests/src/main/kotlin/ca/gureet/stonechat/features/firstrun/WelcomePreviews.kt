@@ -44,10 +44,10 @@ internal fun StonechatWelcomeViewPreview(@PreviewParameter(WelcomePreviewStatePr
         onVersionLineClick = {},
         loginView = {},
         createAccountText = "Create account",
-        onCreateAccount = if (state.showCreateAccount) ({}) else null,
+        onCreateAccount = {}.takeIf { state.showCreateAccount },
         developerOptionsDescription = "Developer options",
-        onDeveloperSettingsClick = if (state.showDeveloperAndClose) ({}) else null,
+        onDeveloperSettingsClick = {}.takeIf { state.showDeveloperAndClose },
         closeDescription = "Cancel",
-        onCloseClick = if (state.showDeveloperAndClose) ({}) else null,
+        onCloseClick = {}.takeIf { state.showDeveloperAndClose },
     )
 }

@@ -59,7 +59,12 @@ class AppearancePresenterTest {
 
     @Test
     fun `the stored theme and icon are shown`() = runTest {
-        val presenter = AppearancePresenter(InMemoryAppPreferencesStore(theme = Theme.Light.name), FakeLauncherIconController(LauncherIcon.Graphite), FakeFavouritesSettings())
+        val presenter =
+            AppearancePresenter(
+                InMemoryAppPreferencesStore(theme = Theme.Light.name),
+                FakeLauncherIconController(LauncherIcon.Graphite),
+                FakeFavouritesSettings()
+            )
         presenter.test {
             val state = awaitState { it.theme == Theme.Light }
             assertThat(state.launcherIcon).isEqualTo(LauncherIcon.Graphite)

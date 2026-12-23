@@ -8,10 +8,6 @@
 package ca.gureet.stonechat.features.inbox.impl
 
 import android.os.Parcelable
-import ca.gureet.stonechat.features.inbox.impl.requests.RequestsNode
-import ca.gureet.stonechat.features.push.api.PushEntryPoint
-import ca.gureet.stonechat.features.networks.api.FirstRunPrompt
-import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,6 +19,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
+import ca.gureet.stonechat.features.inbox.impl.requests.RequestsNode
+import ca.gureet.stonechat.features.networks.api.FirstRunPrompt
+import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
+import ca.gureet.stonechat.features.push.api.PushEntryPoint
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.node.node
@@ -81,7 +81,7 @@ class InboxFlowNode(
     // M8b: the sheet's Leave item uses Element's leave dialogs, and its "choose new owners" step, as HomeFlowNode does.
     private val leaveRoomRenderer: LeaveRoomRenderer,
     private val changeRoomMemberRolesEntryPoint: ChangeRoomMemberRolesEntryPoint,
-    // M9: "Choose your networks", opened once on first run and from the empty inbox's button.
+    // M9: "Choose your networks", opened once on first run and from the empty inbox's button. Also the Networks screen itself.
     private val networksEntryPoint: NetworksEntryPoint,
     private val firstRunPrompt: FirstRunPrompt,
     // M14: "Set up notifications", opened from the push banner.
@@ -140,6 +140,10 @@ class InboxFlowNode(
         /** M14: "Set up notifications". */
         @Parcelize
         data object PushSetup : NavTarget
+
+        /** The Networks screen of Settings, opened from the banner for a network that signed the user out. */
+        @Parcelize
+        data object Networks : NavTarget
 
         /** M8b: Element's "choose new owners" step, before leaving a room the user is the last owner of. */
         @Parcelize
@@ -221,6 +225,11 @@ class InboxFlowNode(
                         backstack.push(NavTarget.PushSetup)
                     }
                 },
+                onNetworksClick = {
+                    if (backstack.elements.value.activeElement != NavTarget.Networks) {
+                        backstack.push(NavTarget.Networks)
+                    }
+                },
                 modifier = modifier,
                 leaveRoomView = {
                     leaveRoomRenderer.Render(
@@ -259,6 +268,15 @@ class InboxFlowNode(
                 networksEntryPoint.createFirstRunNode(this, buildContext, firstRunCallback)
             }
             NavTarget.PushSetup -> pushEntryPoint.createSetupNode(this, buildContext)
+            NavTarget.Networks -> {
+                val networksCallback = object : NetworksEntryPoint.Callback {
+                    // The chat with a bridge's bot opens over this screen, so that Back returns to it.
+                    override fun openRoom(roomId: RoomId) {
+                        callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = null)
+                    }
+                }
+                networksEntryPoint.createNode(this, buildContext, networksCallback)
+            }
             // As HomeFlowNode: the room is joined (the user owns it), so loading it here does not wait on the network.
             is NavTarget.SelectNewOwnersWhenLeavingRoom -> {
                 val room = runBlocking { matrixClient.getJoinedRoom(navTarget.roomId) }

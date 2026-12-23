@@ -50,7 +50,11 @@ internal fun PaletteSheetPreview() = ElementPreview {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(if (isLight) "Stonechat palette (Day)" else "Stonechat palette (Night)", style = ElementTheme.typography.fontHeadingSmMedium, color = colors.textPrimary)
+        Text(
+            if (isLight) "Stonechat palette (Day)" else "Stonechat palette (Night)",
+            style = ElementTheme.typography.fontHeadingSmMedium,
+            color = colors.textPrimary
+        )
         Section(if (isLight) "Stone ramp (light)" else "Graphite ramp")
         Swatch("canvas / bgCanvasDefault", colors.bgCanvasDefault)
         if (isLight) {

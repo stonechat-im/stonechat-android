@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.push.api.PushBanner
 import ca.gureet.stonechat.features.push.api.PushProblem
 import ca.gureet.stonechat.features.push.api.PushStatus
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import io.element.android.libraries.pushproviders.api.Distributor
 import org.junit.Test
 
@@ -69,7 +70,12 @@ class PushStatusCalculatorTest {
 
     @Test
     fun `no distributor installed is not set up`() {
-        assertThat(status(readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null), failure = RegistrationFailureKind.NoDistributors))
+        assertThat(
+            status(
+                readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null),
+                failure = RegistrationFailureKind.NoDistributors
+            )
+        )
             .isEqualTo(PushStatus.NotSetUp)
         assertThat(status(readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null)))
             .isEqualTo(PushStatus.NotSetUp)
@@ -192,6 +198,23 @@ class PushStatusCalculatorTest {
         assertThat(PushStatusCalculator.banner(PushStatus.Problem(PushProblem.HomeserverRejected), verified = true, notNow = false)).isNull()
         assertThat(PushStatusCalculator.banner(PushStatus.Active("ntfy", own), verified = true, notNow = false)).isNull()
         assertThat(PushStatusCalculator.banner(PushStatus.Registering, verified = true, notNow = false)).isNull()
+    }
+
+    @Test
+    fun `a registration that failed again has a banner when no notifications arrive because of it`() {
+        val failing = setOf(PushProblem.HomeserverRejected, PushProblem.GatewayUnreachable, PushProblem.NoOwnGateway, PushProblem.Unknown)
+        PushProblem.entries.forEach { problem ->
+            val status = PushStatus.Problem(problem)
+            val once = PushStatusCalculator.banner(status, verified = true, notNow = false, failedAgain = false)
+            val again = PushStatusCalculator.banner(status, verified = true, notNow = false, failedAgain = true)
+            if (problem in failing) {
+                assertWithMessage(problem.name).that(once).isNull()
+                assertWithMessage(problem.name).that(again).isEqualTo(PushBanner.Failed)
+            } else {
+                assertWithMessage(problem.name).that(again).isEqualTo(once)
+            }
+            assertWithMessage(problem.name).that(PushStatusCalculator.banner(status, verified = true, notNow = true, failedAgain = true)).isNull()
+        }
     }
 
     // Neon audit M14-2.

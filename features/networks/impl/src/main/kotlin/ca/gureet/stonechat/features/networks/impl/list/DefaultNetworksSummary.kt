@@ -7,7 +7,9 @@
 
 package ca.gureet.stonechat.features.networks.impl.list
 
+import ca.gureet.stonechat.features.networks.api.BridgeReachability
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
+import ca.gureet.stonechat.features.networks.api.LoginState
 import ca.gureet.stonechat.features.networks.api.NetworksCount
 import ca.gureet.stonechat.features.networks.api.NetworksSummary
 import dev.zacsweers.metro.ContributesBinding
@@ -18,7 +20,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * M13b: counts the Networks screen's Connected and Needs attention rows ([networkSections]: one per login, plus a bridge that
- * cannot be used). Bridges with no login yet (Available) are not counted.
+ * cannot be used). Bridges with no login yet (Available) are not counted. It also names the networks that signed the user out.
  */
 @ContributesBinding(SessionScope::class)
 class DefaultNetworksSummary(
@@ -29,6 +31,15 @@ class DefaultNetworksSummary(
             // Whether a bridge was added by hand changes only a row's menu, not its section.
             val sections = networkSections(networks, manualBridgeUrls = emptySet())
             NetworksCount(connected = sections.connected.size, needsAttention = sections.needsAttention.size)
+        }
+        .distinctUntilChanged()
+
+    override fun signedOutNetworks(): Flow<List<String>> = registry.networks
+        .map { networks ->
+            networks
+                .filter { network -> network.reachability != BridgeReachability.NOT_CHECKED && network.logins.any { it.state == LoginState.BadCredentials } }
+                .map { it.name }
+                .distinct()
         }
         .distinctUntilChanged()
 }

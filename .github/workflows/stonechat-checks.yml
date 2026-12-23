@@ -1,0 +1,109 @@
+# Copyright (c) 2026 gureet
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Please see LICENSE files in the repository root for full details.
+
+# Audit A02 (24, 32): Element checks its code style and runs all its tests on every pull request (quality.yml, tests.yml).
+# Those workflows are switched off in the fork, so Stonechat runs its own share here: the style of the whole repository, and
+# every unit test of the modules it owns or edits. The short list of tests in stonechat-build.yml stays: it runs beside the
+# APK and names the milestone that needs each test.
+name: Stonechat checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ stonechat ]
+  pull_request:
+    branches: [ stonechat ]
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: Code style (ktlint and detekt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: stonechat-checks-style-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      # As in Element's quality.yml.
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseG1GC -Dkotlin.daemon.jvm.options=-Xmx4g
+    steps:
+      # No submodules and no Git LFS, as in stonechat-build.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use JDK 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      # Read only, here and below: GitHub keeps 10 GB of caches, and the build jobs need them.
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      # Every finding is in this step's log. --continue: all of them in one run.
+      - name: Check the code style
+        run: ./gradlew ktlintCheck detekt --continue --no-configuration-cache
+
+  tests:
+    name: Unit tests of every edited module
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: stonechat-checks-tests-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    env:
+      # As in Element's tests.yml: several modules' tests run at once, each in a process of up to 2 GB.
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx7g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError" -Dkotlin.daemon.jvm.options=-Xmx2g -XX:+UseG1GC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Add 8 GB of swap
+        run: |
+          sudo swapoff -a
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@3f13feab2962a87273d379ebc36ea159527e6cc9 # v1.3.2
+        with:
+          tool-cache: true
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+      - name: Use JDK 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Run the unit tests
+        run: |
+          python3 -I stonechat/scripts/edited_modules.py > "$RUNNER_TEMP/tasks"
+          mapfile -t tasks < "$RUNNER_TEMP/tasks"
+          ./gradlew "${tasks[@]}" --continue --no-configuration-cache
+      - name: Summarise the results
+        if: always()
+        run: |
+          set -o pipefail
+          python3 -I stonechat/scripts/junit_summary.py . --failures | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload the reports of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stonechat-unit-test-reports
+          path: '**/build/reports/tests/*UnitTest/'
+          if-no-files-found: warn
+          retention-days: 7

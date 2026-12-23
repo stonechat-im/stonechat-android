@@ -40,8 +40,10 @@ class StonechatThemeMirrorTest {
 
     @Test
     fun `an unknown stored value reads as Dark`() {
-        context.getSharedPreferences(StonechatThemeMirror.PREFERENCES_NAME, Context.MODE_PRIVATE).edit()
-            .putString(StonechatThemeMirror.KEY_THEME, "Sepia").commit()
+        context.getSharedPreferences(StonechatThemeMirror.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(StonechatThemeMirror.KEY_THEME, "Sepia")
+            .commit()
         assertThat(StonechatThemeMirror.read(context)).isEqualTo(Theme.Dark)
     }
 

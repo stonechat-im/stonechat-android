@@ -54,14 +54,6 @@ import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 
-/** Test tags used by the smoke flows. */
-object PickNetworksTestTags {
-    const val SCREEN = "stonechat-picker"
-    const val TILE = "stonechat-picker-tile"
-    const val SKIP = "stonechat-picker-skip"
-    const val DONE = "stonechat-picker-done"
-}
-
 private val TILE_SIZE = 72.dp
 
 /** The mockup `PickNetworks`: three columns of round tiles, the footer sentence and Skip for now. */

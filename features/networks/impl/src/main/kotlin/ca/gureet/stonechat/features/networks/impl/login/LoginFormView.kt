@@ -63,6 +63,7 @@ import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
 import ca.gureet.stonechat.libraries.stonechatui.StonechatPillButton
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.designsystem.components.list.RadioButtonListItem
 import io.element.android.libraries.designsystem.modifiers.bringIntoViewOnImeVisible
 import io.element.android.libraries.designsystem.modifiers.onTabOrEnterKeyFocusNext
@@ -112,7 +113,7 @@ internal fun LoginFormView(
     val firstTextFieldId = step.fields.firstOrNull { it.kind != FormFieldKind.SELECT }?.id
     LaunchedEffect(step.formKey) {
         // The first field takes focus when the step appears. Not in previews, which have no window to focus.
-        if (!inPreview && firstTextFieldId != null) runCatching { firstFocus.requestFocus() }
+        if (!inPreview && firstTextFieldId != null) tryOrNull { firstFocus.requestFocus() }
     }
     val lastTextFieldId = step.fields.lastOrNull { it.kind != FormFieldKind.SELECT }?.id
 
@@ -367,16 +368,16 @@ private fun AttachmentPicture(attachment: FormAttachment, modifier: Modifier = M
     )
 }
 
-private fun decodePicture(base64: String): ImageBitmap? = runCatching {
+private fun decodePicture(base64: String): ImageBitmap? = tryOrNull {
     val bytes = Base64.decode(base64, Base64.DEFAULT)
     // Read the size first: a small file can describe a huge picture.
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@tryOrNull null
     var sample = 1
     while (bounds.outWidth / sample > MAX_PICTURE_SIDE || bounds.outHeight / sample > MAX_PICTURE_SIDE) sample *= 2
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-}.getOrNull()
+}
 
 @Composable
 internal fun WhereAnswersGo(networkName: String, modifier: Modifier = Modifier) {

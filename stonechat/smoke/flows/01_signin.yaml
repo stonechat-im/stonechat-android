@@ -58,9 +58,7 @@ appId: ca.gureet.stonechat.debug
 # Audit A01-2: a fresh sign-in opens "Choose your networks" over the inbox. It is checked here, and not in 02_firstrun:
 # run_on_emulator.sh restarts the app after this flow (it stores a setting and reads the window's secure flag), and the
 # prompt is marked shown by then, so the next flow sees the inbox. A slow emulator can show "isn't responding" first, so
-# "Wait" is tapped as in 02_firstrun. If the app froze for good, the runner restarts it and runs 01b_first_run_picker, which
-# has these same steps; it does not sign in again, as a second sign-in of the same user meets "Confirm your digital
-# identity" first, and not the picker. No screenshot here: the window is secure until the runner stores the setting that
+# "Wait" is tapped as in 02_firstrun. No screenshot here: the window is secure until the runner stores the setting that
 # turns it off, and a screenshot of a secure window fails.
 - repeat:
     times: 5

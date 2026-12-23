@@ -8,8 +8,8 @@
 package ca.gureet.stonechat.features.inbox.impl.components
 
 import ca.gureet.stonechat.features.inbox.impl.InboxEvent
-import ca.gureet.stonechat.features.inbox.impl.actions.InboxSwipe
 import ca.gureet.stonechat.features.inbox.impl.aPreviewRowMenu
+import ca.gureet.stonechat.features.inbox.impl.actions.InboxSwipe
 import ca.gureet.stonechat.features.inbox.impl.anInboxRow
 import ca.gureet.stonechat.features.inbox.impl.model.InboxUnread
 import com.google.common.truth.Truth.assertThat

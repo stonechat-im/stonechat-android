@@ -40,6 +40,7 @@ class NetworkChoicesTest {
         assertThat(aPreviewRowMenu().networkItems()).containsExactly(InboxRowMenuItem.Network, InboxRowMenuItem.DetectAgain).inOrder()
         assertThat(aPreviewRowMenu(network = null, source = null).networkItems()).containsExactly(InboxRowMenuItem.Network)
         assertThat(aPreviewRowMenu(network = null, source = null, manualTag = ManualTag.None).networkItems())
-            .containsExactly(InboxRowMenuItem.Network, InboxRowMenuItem.DetectAgain).inOrder()
+            .containsExactly(InboxRowMenuItem.Network, InboxRowMenuItem.DetectAgain)
+            .inOrder()
     }
 }

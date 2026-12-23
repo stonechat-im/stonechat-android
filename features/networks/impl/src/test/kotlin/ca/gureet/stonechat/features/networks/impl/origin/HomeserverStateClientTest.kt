@@ -65,7 +65,7 @@ class HomeserverStateClientTest {
         {"type":"m.room.member","state_key":"@user:example.org","sender":"@user:example.org","content":{"membership":"join"}},
         ${BridgeInfoFixtures.event()},
         ${BridgeInfoFixtures.event(type = LEGACY_BRIDGE_INFO_TYPE)}
-    ]"""
+    ]""".trimIndent()
 
     @Test
     fun `asks the room's state on the homeserver with the token, and keeps only the bridge info`() = io {

@@ -131,6 +131,7 @@ internal class DefaultBridgeRegistry(
     private val hiddenState = MutableStateFlow<Set<RoomId>>(emptySet())
     private val botsState = MutableStateFlow<Set<UserId>>(emptySet())
     private val badgesState = MutableStateFlow<Map<RoomId, NetworkBadge>>(emptyMap())
+    private val bridgeRoomsState = MutableStateFlow<Set<RoomId>>(emptySet())
 
     /**
      * M7: rooms below trusted nested spaces (see [computeNested]). Replaced as a whole, read by [rebuildIndex].
@@ -185,6 +186,9 @@ internal class DefaultBridgeRegistry(
 
     /** The networks that answered `whoami` in the last refresh of this run. Null before the first one. Guarded by [refreshLock]. */
     private var reachableThisRun: List<Network>? = null
+
+    /** Bridges that gave no usable answer when they were last asked in this run (not the ones that refused). Guarded by [refreshLock]. */
+    private var notAnswered: Set<String> = emptySet()
     private val saveLock = Any()
     private var saveJob: Job? = null
 
@@ -195,6 +199,7 @@ internal class DefaultBridgeRegistry(
     override val hiddenRoomIds: StateFlow<Set<RoomId>> = hiddenState.asStateFlow()
     override val botUserIds: StateFlow<Set<UserId>> = botsState.asStateFlow()
     override val roomBadges: StateFlow<Map<RoomId, NetworkBadge>> = badgesState.asStateFlow()
+    override val bridgeRoomIds: StateFlow<Set<RoomId>> = bridgeRoomsState.asStateFlow()
 
     private val loadJob: Job = scope.launch(workContext) {
         val saved = store?.load() ?: return@launch
@@ -275,6 +280,7 @@ internal class DefaultBridgeRegistry(
         synchronized(refreshLock) {
             forgotten = forgotten + bridgeUrl
             reachableThisRun = reachableThisRun?.filter { it.bridgeUrl != bridgeUrl }
+            notAnswered = notAnswered - bridgeUrl
         }
         // Filters the list as it is when the lock is taken, not a copy read before: a refresh may write in between.
         updateNetworks { current -> current }
@@ -328,7 +334,10 @@ internal class DefaultBridgeRegistry(
             DiscoveryResult.NonePublished -> {
                 lastDiscovery = DiscoveryOutcome.NONE_PUBLISHED
                 updateNetworks { emptyList() }
-                synchronized(refreshLock) { reachableThisRun = emptyList() }
+                synchronized(refreshLock) {
+                    reachableThisRun = emptyList()
+                    notAnswered = emptySet()
+                }
                 return RefreshResult(discovery = DiscoveryOutcome.NONE_PUBLISHED)
             }
             is DiscoveryResult.Found -> {
@@ -354,9 +363,12 @@ internal class DefaultBridgeRegistry(
         // With only the manual bridges asked, the other bridges keep what is known of them.
         val shown = updateNetworks { current -> if (onlyManual) current.filter { it.bridgeUrl !in urls } + asked else asked }
         val answered = asked.filter { it.reachability == BridgeReachability.REACHABLE }
+        // Audit A02-3: a bridge that was down or too slow is asked again, by the caller's retries.
+        val silent = asked.filter { it.reachability in NO_ANSWER }.map { it.bridgeUrl }.toSet()
         // With only the manual bridges asked, the bridges that answered earlier in this run stay trusted. Read and
         // written in one lock with the forgotten bridges, so a bridge removed meanwhile does not come back.
         val reachable = synchronized(refreshLock) {
+            notAnswered = (if (onlyManual) notAnswered - urls.toSet() else emptySet()) + silent - forgotten
             val previouslyReachable = if (onlyManual) reachableThisRun.orEmpty().filter { it.bridgeUrl !in urls } else emptyList()
             (previouslyReachable + answered).filter { it.bridgeUrl !in forgotten }.also { reachableThisRun = it }
         }
@@ -382,6 +394,7 @@ internal class DefaultBridgeRegistry(
             chatsWaitingForInvite = membership.chatsWaitingForInvite,
             // The bridge makes a login's space once the login has connected.
             loginsWithoutSpace = reachable.sumOf { network -> network.logins.count { it.spaceRoomId == null } },
+            bridgesNotAnswered = synchronized(refreshLock) { notAnswered.size },
         )
     }
 
@@ -463,12 +476,11 @@ internal class DefaultBridgeRegistry(
         // A hostile space under a trusted one can list any number of rooms: the pass looks at a bounded number.
         var overCap = 0
         fun addCandidate(room: RoomId, bots: Collection<UserId>) {
-            val known = candidates[room]
-            if (known == null && candidates.size >= MAX_MEMBERSHIP_CANDIDATES) {
+            if (room !in candidates && candidates.size >= MAX_MEMBERSHIP_CANDIDATES) {
                 overCap++
                 return
             }
-            (known ?: mutableSetOf<UserId>().also { candidates[room] = it }) += bots
+            candidates.getOrPut(room) { mutableSetOf() } += bots
         }
         for (space in joinedSpaces) {
             val bots = botsOfSpace[space].orEmpty().filterNotNull()
@@ -480,9 +492,8 @@ internal class DefaultBridgeRegistry(
         // M7: the rooms of joined nested spaces the network's bot created (a WhatsApp community, a Discord server or
         // category), with the same rules: only rooms the SDK listed in this run, only on the bot's own invite.
         val botOfNetwork = networks.filter { it.botUserId != null }.associate { it.networkId to it.botUserId!! }
-        for ((nestedSpace, networkId) in nested.spaces) {
+        for ((nestedSpace, networkId) in nested.spaces.filterKeys { it in joinedRooms }) {
             val bot = botOfNetwork[networkId] ?: continue
-            if (nestedSpace !in joinedRooms) continue
             for (room in live[nestedSpace].orEmpty()) {
                 if (room in spaces || room == nestedSpace) continue
                 if (room in joinedRooms) joinedChats += room else addCandidate(room, listOf(bot))
@@ -633,6 +644,7 @@ internal class DefaultBridgeRegistry(
      * list keeps M3's badge unless its creators show someone else made it. The walk stops at [MAX_NESTED_SPACE_DEPTH]
      * and after [MAX_NESTED_WALK_ROOMS] rooms, and never visits a room twice.
      */
+    @Suppress("LoopWithTooManyJumpStatements")
     private suspend fun computeNested(networks: List<Network>, rooms: Map<RoomId, List<RoomId>>): NestedIndex {
         val nestedSpaces = HashMap<RoomId, String>()
         val notBadgedByNetwork = HashMap<String, MutableSet<RoomId>>()
@@ -741,6 +753,7 @@ internal class DefaultBridgeRegistry(
     /** Call with [stateMutex] held. */
     private fun rebuildIndex() {
         val index = HashMap<RoomId, NetworkBadge>()
+        val listed = HashSet<RoomId>()
         val loginSpaces = HashSet<RoomId>()
         for (network in networksState.value) {
             val badge = NetworkBadge(networkId = network.networkId, name = network.name, iconMxcUrl = network.iconMxcUrl)
@@ -749,14 +762,20 @@ internal class DefaultBridgeRegistry(
             for (login in network.logins) {
                 val space = login.spaceRoomId ?: continue
                 loginSpaces += space
-                spaceRooms[space]?.forEach { if (it !in notBadged) index[it] = badge }
+                val rooms = spaceRooms[space].orEmpty()
+                listed += rooms
+                rooms.forEach { if (it !in notBadged) index[it] = badge }
             }
         }
         // Spaces are containers, never chats: a login space listed in a space (its own, or another login's) and every
         // nested space go, whatever the walk found.
         loginSpaces.forEach { index.remove(it) }
-        nested.spaces.keys.forEach { index.remove(it) }
+        nested.spaces.keys.forEach {
+            index.remove(it)
+            listed += spaceRooms[it].orEmpty()
+        }
         badgesState.value = index
+        bridgeRoomsState.value = listed
     }
 
     private fun scheduleSave() {
@@ -782,6 +801,9 @@ internal class DefaultBridgeRegistry(
         )
     }
 }
+
+/** The states of a bridge that may answer when it is asked again soon. The others are its answer: no. */
+private val NO_ANSWER = setOf(BridgeReachability.UNREACHABLE, BridgeReachability.ERROR)
 
 private fun BridgeError.toReachability() = when (this) {
     BridgeError.Unreachable, BridgeError.TimedOut -> BridgeReachability.UNREACHABLE
