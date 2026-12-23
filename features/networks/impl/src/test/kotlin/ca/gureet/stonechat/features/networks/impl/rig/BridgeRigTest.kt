@@ -325,6 +325,9 @@ class BridgeRigTest {
             gateway.poll()
             report("M17 create_dm: ${rooms.size} rooms, membership before joining ${rooms.map { gateway.membership(it) }}")
             rooms.forEach { assertThat(enter(gateway, it)).isTrue() }
+            // Making a chat does not rename the contact.
+            val afterwards = (client.contacts(bridge, loginId) as BridgeResult.Success).value
+            assertThat(afterwards.map { it.name }).containsExactly("Rig Alice", "Rig Bruno")
 
             val unknown = client.contacts(bridge, "rig-no-such-login") as BridgeResult.Failure
             report("M17 contacts of an unknown login: ${unknown.error}")

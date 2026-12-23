@@ -60,11 +60,13 @@ func (dc *DummyClient) stonechatPeople(ctx context.Context, query string) ([]*br
 			return nil, err
 		}
 		name := contact.name
-		people = append(people, &bridgev2.ResolveIdentifierResponse{
-			Ghost:    ghost,
-			UserID:   userID,
-			UserInfo: &bridgev2.UserInfo{Name: &name, Identifiers: []string{"dummy:" + contact.id}},
-		})
+		info := &bridgev2.UserInfo{Name: &name, Identifiers: []string{"dummy:" + contact.id}}
+		// Name the ghost now: the bridge does not do it for a contact list, and dummybridge would otherwise name it
+		// after its ID when a chat is made.
+		if ghost.Name == "" {
+			ghost.UpdateInfo(ctx, info)
+		}
+		people = append(people, &bridgev2.ResolveIdentifierResponse{Ghost: ghost, UserID: userID, UserInfo: info})
 	}
 	return people, nil
 }
