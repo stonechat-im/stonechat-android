@@ -1,8 +1,8 @@
 # M17 New chat through bridges
 
-Status: in progress
+Status: done; CI green; waiting for the hand test before merge
 Date: 2026-12-23
-Branch and pull request: `claude/project-thread-stggeh`
+Branch and pull request: `claude/project-thread-stggeh`, pull request 27
 Upstream base: Element X v26.11.1 (unchanged); branched from `stonechat` at `979708e4`
 
 ## Result
@@ -13,17 +13,16 @@ What each bridge offers follows what it announces. Read from the sources of the 
 
 ## How it was verified
 
-CI on `7f64e536` (pull request 27):
+CI on `fd13ac73`, everything green:
 
-- `fdroid` debug build green. Networks unit tests green: 591, 0 failed, 8 skipped (the rig tests, which run in the rig workflow), including `NewChatModelTest` (8), `NewChatPresenterTest` (8), `JoinChatRoomTest` (3) and the new cases in `ProvisioningClientTest`.
-- Rig workflow: `BridgeRigTest` 8 of 8. Against the test bridge the M17 case read the capabilities, listed two contacts, searched, made a chat by a contact's Matrix ID and another by a typed name (both arrived as invites and could be joined), and got "Login not found" for an unknown login.
-- Previews rendered.
-- Some later unit test steps of the build job (chat screen and Settings, not touched here) failed because Robolectric could not download its Android jar.
-- Emulator smoke: flow `20_new_chat` got as far as opening a chat from a contact, then failed: the rig's bridge renamed that contact to its ID when the chat was made. The fault was in the rig's added file, fixed after this run.
+- `fdroid` debug build. Networks unit tests: 591, 0 failed, 8 skipped (the rig tests, which run in the rig workflow), including `NewChatModelTest` (8), `NewChatPresenterTest` (8), `JoinChatRoomTest` (3) and the new cases in `ProvisioningClientTest`. The other unit test steps of the build job passed too.
+- Rig workflow: `BridgeRigTest` 8 of 8. Against the test bridge the M17 case read the capabilities, listed two contacts, searched, made a chat by a contact's Matrix ID and another by a typed name (both arrived as invites and could be joined), checked the contacts' names afterwards, and got "Login not found" for an unknown login.
+- Emulator smoke: every flow passed. `20_new_chat` listed the test bridge's two contacts, opened a chat from a contact and one from a typed name, and went to Element's Start chat by the Matrix chip and back. As in other runs, the first sign-in flow needed the harness's one restart.
+- Previews rendered. Images (read from a job log, since this branch is not `m/NN-slug`), under `img/M17/`: `stonechat_NewChatView_{Day,Night}_0` to `_8`: contacts, a new number, a number without its country code, search results, before a search, loading, bridge unreachable, chat being made, number not on the network.
 
-Images (rendered in CI, read from the job log), under `img/M17/`: `stonechat_NewChatView_{Day,Night}_0` to `_8`: contacts, a new number, a number without its country code, search results, before a search, loading, bridge unreachable, chat being made, number not on the network.
+Earlier runs on this pull request failed for three reasons, all dealt with: Robolectric could not download its Android jar in some build job steps (network, gone on the next run); the file added to the test bridge did not name its contacts, so one was renamed to its ID when a chat was made; and the smoke flow expected "New room", which Stonechat hides.
 
-Not verified: anything on a phone; a real WhatsApp or Instagram bridge.
+Not verified: anything on a phone; a real WhatsApp or Instagram bridge; the typed phone number path end to end (the test bridge looks up names, not numbers; the number rules and the request are unit tested).
 
 ## Changes
 
@@ -52,12 +51,19 @@ No new external dependency. `features:networks:api` and `impl` now depend on `fe
 
 ## Problems and open questions for the Director
 
-- None yet.
+- The line for M17 in `stonechat/BUILD_LOG.md` is not added yet. Pull request 26 added a row at the same place after this branch started, so merge `stonechat` into the branch and add the line just before merging.
 
 ## For the next hand test
 
-To be written when CI is green.
+1. Install the debug APK over the Dec 15 build.
+2. Tap the New chat button. The linked networks show as chips under "Send with", WhatsApp's contacts below.
+3. Tap a contact. The chat opens.
+4. New chat again, type a number with `+` and the country code, and tap "Chat with +…". The chat opens, or the app says the number is not on WhatsApp.
+5. Pick the Instagram chip and type a name. Matching people show; tap one.
+6. Tap the Matrix chip. Element's Start chat opens; back returns to New chat.
 
 ## Handoff
 
-To be written when the milestone closes.
+1. Pull request 27 is left open for the owner's hand test.
+2. Before merging: merge `stonechat`, add the `BUILD_LOG.md` index line.
+3. The chat calls are `v3` only; a bridge without them is simply not offered.
