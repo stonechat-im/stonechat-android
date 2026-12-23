@@ -26,6 +26,8 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.matrix.api)
+    // M17: New chat leads on to Element's Start chat screen.
+    implementation(projects.features.startchat.api)
     implementation(projects.libraries.qrcode)
     // M9: the coral pill button of the first-run screens.
     implementation(projects.libraries.stonechatui)

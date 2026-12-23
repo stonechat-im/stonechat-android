@@ -18,6 +18,8 @@ android {
 dependencies {
     api(projects.libraries.matrix.api)
     api(libs.coroutines.core)
+    // M17: NewChatEntryPoint takes Element's Start chat callback.
+    api(projects.features.startchat.api)
     implementation(projects.libraries.architecture)
 
     testCommonDependencies(libs)
