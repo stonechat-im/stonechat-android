@@ -1,6 +1,6 @@
 # A02 Fixes for the medium findings of audit A02 (M0 to F01)
 
-Status: in progress
+Status: done (merge waits for the owner)
 Date: 2026-12-23
 Branch and pull request: `claude/project-thread-emx5j9`, pull request #32
 Upstream base: Element X v26.11.1 (`stonechat` at `266377d58`, F01)
@@ -22,6 +22,21 @@ Audit A02 read the whole of Stonechat's own code at `266377d58` and found nine m
 | 32, CI skips most of Element's tests | Fixed. Every pull request runs all unit tests of every module that holds Stonechat's code or an edited Element file, 26 modules now. The short lists in the build workflow stay. |
 
 ## How it was verified
+
+Everything ran in GitHub Actions on `ddc62130e`, pull request #32. The commits after it only complete the notes, add the images, and remove the step that printed them.
+
+- **Build** of the fdroid debug APK: green, with the unit tests it runs by name (1,104 tests, none failed; 8 skipped, 7 of them because they need the rig).
+- **Unit tests of every edited module** (new): green, 2,889 tests in 384 classes, 298 of the classes Element's. None failed. 10 skipped: the 7 for the rig, and 3 that Element skips. It takes 8 minutes.
+- **Code style** (new): green, ktlint and detekt on the whole repository without a finding. It takes 5 minutes.
+- **Previews:** green, 368 images. The two new banners were looked at in light and dark and are fine: `img/A02/stonechat_InboxBannerView_Day_8.png` and `Night_8` ("Notifications are not working"), `Day_9` and `Night_9` ("WhatsApp signed you out"). 276 images are identical to the ones that earlier milestones committed, so the clean-up changed nothing there. The others have no committed image or belong to screens that later milestones changed; they were not looked at.
+- **Networks code against the rig:** green, 7 tests.
+- **Emulator test:** green in 30 minutes. All 24 flows passed at the first attempt, which is the only one now, 21 for the rig's user and 3 for the user who is only invited. The app froze in none. The window of the PIN screen was secure when `15b` typed the PIN on it. Two sign-ins without a freeze say little on their own, because 19 of the 32 earlier ones went well too. The unit test is what shows the cause and the fix.
+
+Not verified:
+
+- Nothing ran on a phone.
+- Findings 1 to 4 were tested with fakes only. No real bridge was stopped and started again, no network signed the user out, there was no real WhatsApp community, and no push server failed.
+- The new text of the Delivery card for an earlier registration that could not be removed was rendered, but not looked at.
 
 ## Changes
 
@@ -57,7 +72,7 @@ Element files edited (in the ledger):
 - **24, a clean-up that changes nothing.** Most of it is ktlint's own formatter. detekt's findings were worked through by hand: conditions named or split, `runCatching` (which also swallows a coroutine's cancellation) replaced by Element's `runCatchingExceptions` and `tryOrNull`, ten test tag objects and small classes moved to files of their own name. Three long loops keep their shape with the suppression Element uses for its own. `LocalStonechatCallsHidden` is suppressed too: its place in detekt's list of allowed locals would be one more edited Element file.
 - **24, one check for the whole repository.** The two tools run as Element runs them, not only on Stonechat's files: Element's code is clean, so there is nothing to filter, and an edit in any file is covered.
 - **32, on every pull request, not once a day.** The audit offered both. The job runs beside the emulator test, which takes longer, so nobody waits for it, and a broken test shows before the merge.
-- **32, the list of modules makes itself.** The old lists named classes by hand, which is how 267 of them were missed. A script now reads which modules hold Stonechat's files or a `STONECHAT` mark.
+- **32, the list of modules makes itself.** The build workflow names test classes by hand, which is how most of Element's were left out. A script now reads which modules hold Stonechat's files or a `STONECHAT` mark.
 - **19, why flow 15 typed a wrong PIN.** Maestro 1.39.0 taps a second time when a tap seems to change nothing: neither the element tree nor a screenshot is different (`retryTapIfNoChange`, on unless a flow says no; read in the byte code of `maestro-client` and `maestro-orchestra` 1.39.0). The keypad's four dots have no text, so only the screenshot could show the change, and a secure window gives none. So 2, 5, 8, 0 became 2, 2, 5, 5. The in-app PIN check passed because it is a text field, whose text is in the tree. The keypad taps now say `retryTapIfNoChange: false`.
 
 ## Problems and open questions for the Director

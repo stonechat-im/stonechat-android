@@ -268,15 +268,6 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Record the previews
         run: ./gradlew :features:networks:uitests:recordPaparazziDebug --stacktrace --no-configuration-cache
-      # A02, temporary and to be removed before merge: this branch is not m/NN, so publish-previews does not run and the images
-      # of the two new banners are read from the log. The checksums show whether any other image changed.
-      - name: Print the changed previews
-        run: |
-          cd features/networks/uitests/src/test/snapshots/images
-          sha256sum -- *.png | sed 's/^/A02SUM /'
-          echo "A02TAR-BEGIN"
-          find . -name 'stonechat_InboxBannerView_*' -print0 | tar czf - --null -T - | base64 -w 200 | sed 's/^/A02TAR /'
-          echo "A02TAR-END"
       - name: List the images
         run: |
           ls -1 features/networks/uitests/src/test/snapshots/images/ | tee -a "$GITHUB_STEP_SUMMARY"
