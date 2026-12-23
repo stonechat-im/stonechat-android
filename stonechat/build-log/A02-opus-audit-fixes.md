@@ -2,7 +2,7 @@
 
 Status: in progress
 Date: 2026-12-23
-Branch and pull request: `claude/project-thread-emx5j9`
+Branch and pull request: `claude/project-thread-emx5j9`, pull request #32
 Upstream base: Element X v26.11.1 (`stonechat` at `266377d58`, F01)
 
 ## Result
@@ -25,6 +25,22 @@ Audit A02 read the whole of Stonechat's own code at `266377d58` and found nine m
 
 ## Changes
 
+New, in Stonechat's own code:
+
+- `features/networks`: `BridgeRegistry.bridgeRoomIds`, `RefreshResult.bridgesNotAnswered` and `needsFullRefresh`, `NetworksSummary.signedOutNetworks()`; `NetworksStartup` asks the bridges again; `FakeNetworksSummary` in the test module.
+- `features/push`: `PushBanner.Failed`; `PushStatusSession` tries again.
+- `features/inbox/impl`: the banners `PUSH_FAILED` and `NETWORK_SIGNED_OUT`, and Networks as a screen of the inbox's flow.
+- `libraries/preferences/impl` (an Element module): the new file `ca/gureet/stonechat/preferences/EditInBackground.kt`.
+- `.github/workflows/stonechat-checks.yml` and `stonechat/scripts/edited_modules.py`; a step for the settings store's tests in `stonechat-build.yml`.
+- Emulator test: `15_app_lock` is split in two (`15b_app_lock_pin`), with a check of the PIN screen's secure flag in between; a freeze of the app fails the run; `01b_first_run_picker` and the second attempt are gone.
+- For the style check only: 95 files with a new layout or small rewrites, and ten test tag objects and small classes in files of their own name.
+
+Element files edited (in the ledger):
+
+- `libraries/preferences/impl/.../store/DefaultAppPreferencesStore.kt`: one line, the only Element file that is new in the ledger.
+- `features/lockscreen/impl/.../unlock/activity/PinUnlockActivity.kt`: the secure flag without its condition.
+- For the style check only, eleven files that carried Stonechat edits before. Nine got a new layout of those edits, `LoggedInView.kt` a suppression, and `DefaultLockScreenService.kt` a condition written in two steps.
+
 ## Decisions
 
 - **3, a bridge that fails is still not trusted.** A bridge that answered earlier in the run and then fails keeps losing its trust until it answers again (its invites are not accepted meanwhile), as the test from the M3 audit demands. It is asked again soon, so this costs little.
@@ -46,6 +62,35 @@ Audit A02 read the whole of Stonechat's own code at `266377d58` and found nine m
 
 ## Problems and open questions for the Director
 
+1. The 35 low findings of the audit are not part of this change.
+2. Element's `DefaultNotificationChannels` still blocks the main thread at the first start after a sign-in. The one save that met it is out of the way now. Another save into the same settings file, on the main thread and in that same moment, would freeze the app again. The emulator test would show it.
+3. The network picker's line "Couldn't refresh your networks" can stay until "Try again" is tapped, although the start-up loop has reached the server in the meantime and the tiles are up to date.
+4. The steps in `stonechat-build.yml` that run Element's tests by class name repeat what the new job runs. They can go once that job has proved itself.
+5. `InboxBanner.isPush` is used by a test only.
+6. `cleanNetworkName` cuts a name at 64 characters and can leave a space at its end.
+7. Element's `plugins/` build has ktlint findings of its own. No check covers it, Element's neither.
+
 ## For the next hand test
 
+On a phone, in this order:
+
+1. Sign in for the first time after installing: "Choose your networks" opens, and the app does not freeze.
+2. With App lock on, take a screenshot of the PIN screen: Android refuses it.
+3. Stop one bridge on the server, start the app, start the bridge again: within about five minutes, with the app open, its chats and badges are back without a restart of the app.
+4. In WhatsApp on the phone, under Linked devices, log the bridge out: within about five minutes, with Stonechat open, the inbox says "WhatsApp signed you out", and "Open Networks" leads to signing in again.
+5. Join a group in a WhatsApp community while Stonechat is open: the chat comes up in the list, not under Requests.
+
+"Notifications are not working" can only be seen when the registration fails twice in a row, for example while the push server is down.
+
 ## Handoff
+
+1. Pull requests #27 to #30 were open while this was made. Merge them first and this one last: they and this one touch the same lines in a few places (`BridgeRigTest.kt` with #27; `AppearanceView.kt` and `InboxPresenterTest.kt` with #29; `NetworksListView.kt` and `BridgeRegistryFactory.kt` with #30), and their code has a few style findings that the new check will name.
+2. One conflict that git does not show: #30 adds a callback to `NetworksEntryPoint.createNode`. `InboxFlowNode` calls it for the signed-out banner, so that call needs the callback (`openRoom` goes to the inbox's `navigateToRoom`) once both are in.
+3. "Stonechat checks" fails on one ktlint or detekt finding. Run ktlint before a push; `UPSTREAM.md` says how.
+4. A module gets all its unit tests run in CI as soon as it holds a Stonechat file or a `STONECHAT` mark. There is no list to update.
+5. `NetworksStartup` is the only place that asks the bridges again by itself. `RefreshResult.needsFullRefresh` says that only asking the server and the bridges again can help; a membership pass does not ask them.
+6. `bridgeRoomIds` has every room of the bridges' spaces, communities included. `roomBadges` has only the rooms that get a badge.
+7. A new inbox banner goes at the end of the `InboxBanner` enum, because the preview images are numbered by it. Its rank is in `InboxBanners.pick`.
+8. `RegistrationFailureKind.isWorthRetrying` decides which failed registrations are tried again by themselves.
+9. Emulator test: taps on a keypad need `retryTapIfNoChange: false` when the window is secure. No flow gets a second attempt, and a freeze of the app fails the run.
+10. The app settings file (`DefaultAppPreferencesStore`): a save that can run on the main thread around the sign-in goes through `editInBackground`.
