@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.networks.impl.list
 
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.collections.immutable.ImmutableList
 import java.security.MessageDigest
 
@@ -20,6 +21,8 @@ data class NetworksListState(
     /** The row whose actions are shown in a sheet. */
     val selectedRow: NetworkRow?,
     val dialog: NetworksDialog?,
+    /** The chat with a bridge's bot to open now. The view opens it and sends [NetworksListEvent.BotChatOpened]. */
+    val botChatToOpen: RoomId?,
     val eventSink: (NetworksListEvent) -> Unit,
 )
 
@@ -44,7 +47,12 @@ data class NetworkRow(
     val canConnect: Boolean,
     /** True for a bridge the user added by hand. */
     val isManual: Boolean,
+    /** True when the bridge names its bot user. */
+    val hasBot: Boolean,
 ) {
+    /** A bridge that does not let this user in ignores their messages too. */
+    val canMessageBot: Boolean get() = hasBot && status != RowStatus.NOT_ALLOWED
+
     /**
      * Identifies the row in the list. A hash, because list keys can end up in error messages and saved state, and a
      * login ID can be a phone number.
@@ -106,6 +114,7 @@ enum class NetworksError {
     NOT_A_BRIDGE,
     OTHER_HOMESERVER,
     DISCONNECT_FAILED,
+    BOT_CHAT_FAILED,
     UNKNOWN,
 }
 
@@ -116,6 +125,8 @@ sealed interface NetworksListEvent {
     data class AskDisconnect(val row: NetworkRow) : NetworksListEvent
     data class Disconnect(val row: NetworkRow) : NetworksListEvent
     data class RemoveBridge(val row: NetworkRow) : NetworksListEvent
+    data class MessageBot(val row: NetworkRow) : NetworksListEvent
+    data object BotChatOpened : NetworksListEvent
     data object AddBridge : NetworksListEvent
     data class SubmitBridgeAddress(val address: String) : NetworksListEvent
     data class ConfirmBridgeAddress(val bridgeUrl: String) : NetworksListEvent

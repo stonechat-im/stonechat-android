@@ -495,6 +495,13 @@ class LoggedInFlowNode(
                         }
                     }
 
+                    // STONECHAT: the chat with a bridge's bot, over Settings so that Back returns to Networks.
+                    override fun navigateToRoom(roomId: RoomId) {
+                        lifecycleScope.launch {
+                            attachRoom(roomIdOrAlias = roomId.toRoomIdOrAlias(), clearBackstack = false)
+                        }
+                    }
+
                     override fun navigateToEvent(roomId: RoomId, eventId: EventId) {
                         lifecycleScope.launch {
                             attachRoom(

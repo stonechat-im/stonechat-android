@@ -28,6 +28,8 @@
     <string name="screen_stonechat_networks_disconnect_title">Disconnect %1$s?</string>
     <string name="screen_stonechat_networks_disconnect_body">New messages from %1$s will stop arriving. What happens to the chats already here depends on your bridge\'s settings.</string>
     <string name="screen_stonechat_networks_disconnect_failed">The bridge could not disconnect this account. Try again in a moment.</string>
+    <string name="screen_stonechat_networks_message_bot">Message the bot</string>
+    <string name="screen_stonechat_networks_message_bot_failed">Couldn\'t open the chat with this bridge\'s bot. Try again in a moment.</string>
     <string name="screen_stonechat_networks_remove_bridge">Remove this bridge</string>
     <string name="screen_stonechat_networks_added_by_you">Added by you</string>
     <string name="screen_stonechat_networks_status_connected">Connected</string>

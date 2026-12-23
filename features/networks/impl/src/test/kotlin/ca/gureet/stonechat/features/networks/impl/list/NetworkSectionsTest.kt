@@ -113,4 +113,18 @@ class NetworkSectionsTest {
         assertThat(sections.connected).isEmpty()
         assertThat(sections.needsAttention.single().status).isEqualTo(RowStatus.LOGIN_ERROR)
     }
+
+    @Test
+    fun `the bot can be messaged when the bridge names one and lets the user in`() {
+        fun row(bot: String?, reachability: BridgeReachability): NetworkRow {
+            val network = aWhoami(bot = bot).toNetwork(A_BRIDGE_URL).copy(reachability = reachability)
+            val sections = networkSections(listOf(network), emptySet())
+            return (sections.connected + sections.needsAttention).single()
+        }
+        assertThat(row("@whatsappbot:example.org", BridgeReachability.REACHABLE).canMessageBot).isTrue()
+        // The bot may still answer, and the chat so far can be read.
+        assertThat(row("@whatsappbot:example.org", BridgeReachability.UNREACHABLE).canMessageBot).isTrue()
+        assertThat(row("@whatsappbot:example.org", BridgeReachability.NOT_ALLOWED).canMessageBot).isFalse()
+        assertThat(row(null, BridgeReachability.REACHABLE).canMessageBot).isFalse()
+    }
 }

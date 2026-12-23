@@ -143,6 +143,8 @@ cmd_prepare() {
   cp "$HERE/config/tuwunel.$HS_CONFIG.toml" "$RIG/tuwunel.toml"
 
   # Minimal bridge config. mautrix fills every other key from its own example config on start.
+  # F02: end-to-bridge encryption is allowed, so the bot has device keys and can read an encrypted chat. Not by default,
+  # so the bridge's own chats stay unencrypted.
   cat > "$RIG/bridge/config.yaml" <<'YAML'
 network:
     automation:
@@ -170,6 +172,12 @@ appservice:
 database:
     type: sqlite3-fk-wal
     uri: file:/data/dummybridge.db?_txlock=immediate
+encryption:
+    allow: true
+    default: false
+    msc4190: true
+    self_sign: true
+    pickle_key: generate
 provisioning:
     shared_secret: generate
     allow_matrix_auth: true
