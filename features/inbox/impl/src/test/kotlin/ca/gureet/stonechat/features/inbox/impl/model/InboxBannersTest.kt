@@ -62,6 +62,25 @@ class InboxBannersTest {
     }
 
     @Test
+    fun `a network that signed the user out comes right after offline, before everything else`() {
+        for (recoveryState in RecoveryState.entries) {
+            for (push in listOf(null) + PushBanner.entries) {
+                fun pick(isOnline: Boolean) = InboxBanners.pick(
+                    isOnline = isOnline,
+                    recoveryState = recoveryState,
+                    securityBannerDismissed = false,
+                    showFullScreenIntentBanner = true,
+                    showBatteryOptimizationBanner = true,
+                    pushBanner = push,
+                    networkSignedOut = true,
+                )
+                assertWithMessage("recovery=$recoveryState push=$push").that(pick(isOnline = true)).isEqualTo(InboxBanner.NETWORK_SIGNED_OUT)
+                assertWithMessage("recovery=$recoveryState push=$push").that(pick(isOnline = false)).isEqualTo(InboxBanner.OFFLINE)
+            }
+        }
+    }
+
+    @Test
     fun `only the push banners open the setup screen`() {
         val push = setOf(
             InboxBanner.PUSH_NOT_SET_UP,

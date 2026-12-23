@@ -36,6 +36,8 @@ data class InboxState(
     val rowMenu: InboxRowMenu?,
     /** M8a: the one banner at the top of the list, or none. */
     val banner: InboxBanner?,
+    /** The name of the network that signed the user out, for [InboxBanner.NETWORK_SIGNED_OUT]. */
+    val signedOutNetwork: String?,
     /** M8a: the Requests row, shown only while there are invites. */
     val requests: InboxRequests?,
     /** M8a: the favourites grid, at most eight, after the chips' filter. Empty hides the grid. */

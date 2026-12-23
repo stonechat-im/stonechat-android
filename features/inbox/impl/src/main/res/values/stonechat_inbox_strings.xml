@@ -55,6 +55,10 @@
     <string name="stonechat_inbox_banner_push_failed_title">Notifications are not working</string>
     <string name="stonechat_inbox_banner_push_failed_description">Stonechat keeps trying to set them up. Tap Set up to see what is wrong.</string>
     <string name="stonechat_inbox_banner_push_action">Set up</string>
+    <!-- The banner for a network that signed the user out. The placeholder is the network's name. -->
+    <string name="stonechat_inbox_banner_signed_out_title">%1$s signed you out</string>
+    <string name="stonechat_inbox_banner_signed_out_description">Its new messages do not arrive here until you sign in again.</string>
+    <string name="stonechat_inbox_banner_signed_out_action">Open Networks</string>
     <!-- M8b: the sheet's actions, search and the swipe. -->
     <string name="stonechat_inbox_menu_mark_unread">Mark as unread</string>
     <string name="stonechat_inbox_search_hint">Type part of a chat\'s name</string>

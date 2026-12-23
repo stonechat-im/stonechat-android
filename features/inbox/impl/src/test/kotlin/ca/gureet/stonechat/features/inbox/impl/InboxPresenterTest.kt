@@ -23,6 +23,7 @@ import ca.gureet.stonechat.features.networks.api.ManualTag
 import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
+import ca.gureet.stonechat.features.networks.test.FakeNetworksSummary
 import ca.gureet.stonechat.features.networks.test.FakeRoomOrigins
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -405,6 +406,38 @@ class InboxPresenterTest {
     }
 
     @Test
+    fun `the signed-out banner names one network at a time, and closing it lasts while that network stays signed out`() = runTest {
+        val encryptionService = FakeEncryptionService()
+        val networksSummary = FakeNetworksSummary()
+        createPresenter(
+            client = FakeMatrixClient(encryptionService = encryptionService),
+            networksSummary = networksSummary,
+        ).test {
+            encryptionService.emitRecoveryState(RecoveryState.DISABLED)
+            consumeItemsUntilPredicate { it.banner == InboxBanner.SET_UP_RECOVERY }
+            // It comes before the recovery banner.
+            networksSummary.signedOutNetworks.value = listOf("WhatsApp", "Signal")
+            var state = consumeItemsUntilPredicate { it.banner == InboxBanner.NETWORK_SIGNED_OUT }.last()
+            assertThat(state.signedOutNetwork).isEqualTo("WhatsApp")
+            // The view navigates; the presenter has nothing to do for the button.
+            state.eventSink(InboxEvent.BannerAction(InboxBanner.NETWORK_SIGNED_OUT))
+            state.eventSink(InboxEvent.DismissBanner(InboxBanner.NETWORK_SIGNED_OUT))
+            state = consumeItemsUntilPredicate { it.signedOutNetwork == "Signal" }.last()
+            assertThat(state.banner).isEqualTo(InboxBanner.NETWORK_SIGNED_OUT)
+            state.eventSink(InboxEvent.DismissBanner(InboxBanner.NETWORK_SIGNED_OUT))
+            consumeItemsUntilPredicate { it.banner == InboxBanner.SET_UP_RECOVERY }
+
+            // WhatsApp is signed in again: nothing shows, and Signal stays closed. Signed out once more, it shows again.
+            networksSummary.signedOutNetworks.value = listOf("Signal")
+            assertThat(consumeItemsUntilTimeout().none { it.banner == InboxBanner.NETWORK_SIGNED_OUT }).isTrue()
+            networksSummary.signedOutNetworks.value = listOf("WhatsApp", "Signal")
+            state = consumeItemsUntilPredicate { it.banner == InboxBanner.NETWORK_SIGNED_OUT }.last()
+            assertThat(state.signedOutNetwork).isEqualTo("WhatsApp")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `M8a - the permission banners show in order and send their own events`() = runTest {
         val fullScreenEvents = mutableListOf<FullScreenIntentPermissionsEvent>()
         val batteryEvents = mutableListOf<BatteryOptimizationEvent>()
@@ -651,6 +684,7 @@ class InboxPresenterTest {
         batteryOptimizationPresenter: Presenter<BatteryOptimizationState> = Presenter { aBatteryOptimizationState() },
         searchRoomList: FakeDynamicRoomList = FakeDynamicRoomList(),
         leaveRoomEvents: MutableList<LeaveRoomEvent> = mutableListOf(),
+        networksSummary: FakeNetworksSummary = FakeNetworksSummary(),
         pushStatusService: FakePushStatusService = FakePushStatusService(),
     ) = InboxPresenter(
         client = client,
@@ -706,6 +740,7 @@ class InboxPresenterTest {
             dispatchers = testCoroutineDispatchers(),
         ),
         leaveRoomPresenter = Presenter { RecordingLeaveRoomState(leaveRoomEvents) },
+        networksSummary = networksSummary,
         pushStatusService = pushStatusService,
     )
 }

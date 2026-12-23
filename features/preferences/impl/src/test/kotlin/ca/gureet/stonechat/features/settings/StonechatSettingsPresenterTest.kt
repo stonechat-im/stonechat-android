@@ -12,21 +12,13 @@ import ca.gureet.stonechat.features.push.test.FakePushStatusService
 import app.cash.turbine.TurbineTestContext
 import ca.gureet.stonechat.features.appearance.test.FakeLauncherIconSummary
 import ca.gureet.stonechat.features.networks.api.NetworksCount
-import ca.gureet.stonechat.features.networks.api.NetworksSummary
+import ca.gureet.stonechat.features.networks.test.FakeNetworksSummary
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
 import io.element.android.tests.testutils.test
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-
-private class FakeNetworksSummary(initial: NetworksCount? = null) : NetworksSummary {
-    val counts = MutableStateFlow(initial)
-    override fun counts(): Flow<NetworksCount> = counts.filterNotNull()
-}
 
 private suspend fun TurbineTestContext<StonechatSettingsState>.awaitState(predicate: (StonechatSettingsState) -> Boolean): StonechatSettingsState {
     while (true) {

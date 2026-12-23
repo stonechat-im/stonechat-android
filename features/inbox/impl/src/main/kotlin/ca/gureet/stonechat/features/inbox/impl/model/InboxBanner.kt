@@ -40,6 +40,12 @@ enum class InboxBanner {
 
     /** "Notifications are not working": registering for them keeps failing. */
     PUSH_FAILED,
+
+    /**
+     * "WhatsApp signed you out". Right after the offline banner: that network's new messages have stopped, and behind the recovery
+     * banner, which stays until it is dealt with or closed, nobody would see it.
+     */
+    NETWORK_SIGNED_OUT,
     ;
 
     /** M14: the push banners open the "Set up notifications" screen. */
@@ -64,8 +70,11 @@ object InboxBanners {
         showBatteryOptimizationBanner: Boolean,
         // M14: the push status's banner, already null when dismissed for this session or after "Not now".
         pushBanner: PushBanner? = null,
+        // A network signed the user out, and its banner was not closed.
+        networkSignedOut: Boolean = false,
     ): InboxBanner? {
         if (!isOnline) return InboxBanner.OFFLINE
+        if (networkSignedOut) return InboxBanner.NETWORK_SIGNED_OUT
         if (!securityBannerDismissed) {
             when (recoveryState) {
                 RecoveryState.INCOMPLETE -> return InboxBanner.CONFIRM_RECOVERY_KEY
