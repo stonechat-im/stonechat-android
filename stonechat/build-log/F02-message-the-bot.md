@@ -17,7 +17,7 @@ On 3e05ba5a1:
 - Networks rig workflow, run 51254885783: `BotChatBridgeRigTest` 1 of 1 and `BridgeRigTest` 7 of 7 against the rig bridge, so the bot publishes device keys, the chat with it is marked as the management room, and `help` is answered without a prefix.
 - Emulator smoke test (same build workflow run): passed. In `21_message_bot` the bot's chat opened from Settings > Networks with the management room welcome and no "Not encrypted" badge, `help` got the management room's help, and the same chat opened again. `01_signin` needed its second try, as it has in runs on `stonechat`.
 
-Previews, in `stonechat/build-log/img/F02/` (day and night): `networks-bot-sheet-connected`, `networks-bot-sheet-not-connected`, `networks-bot-chat-error`.
+Previews, in `stonechat/build-log/img/F02/` (day and night): `networks-bot-sheet-connected`, `networks-bot-sheet-not-connected`, `networks-bot-chat-error`. They were rendered before the network logos (#26) were merged in, so their rows show initials where the app now shows logos.
 
 Not verified: nothing was tried on a phone, and no older unencrypted bot chat was encrypted against a real bridge (unit tests only).
 

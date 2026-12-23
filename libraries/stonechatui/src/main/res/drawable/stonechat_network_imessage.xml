@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 gureet
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<!-- The iMessage mark, on a full square that the app clips to a circle. The path is from Simple Icons (CC0-1.0);
+     the mark is a trademark of its owner and is shown only to name the network. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF34DA50"
+        android:pathData="M0 0h24v24H0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 4.154a8.809 7.337 0 0 1 8.809 7.338A8.809 7.337 0 0 1 12 18.828a8.809 7.337 0 0 1 -2.492 -.303A8.656 7.337 0 0 1 5.93 19.93a9.929 7.337 0 0 0 1.54 -2.155a8.809 7.337 0 0 1 -4.279 -6.283A8.809 7.337 0 0 1 12 4.154" />
+</vector>
