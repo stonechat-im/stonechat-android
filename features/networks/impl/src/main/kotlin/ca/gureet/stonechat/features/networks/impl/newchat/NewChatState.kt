@@ -73,6 +73,9 @@ sealed interface NewChatEvent {
 
     /** Starts (or opens) the chat with [identifier]. [who] is what the user tapped, for messages. */
     data class Start(val identifier: String, val who: String) : NewChatEvent
+
+    /** Stops waiting for the bridge. It may still make the chat, which then comes into the inbox by itself. */
+    data object CancelStart : NewChatEvent
     data object Retry : NewChatEvent
     data object ClearQuery : NewChatEvent
     data object DismissError : NewChatEvent

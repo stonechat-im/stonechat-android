@@ -52,12 +52,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import ca.gureet.stonechat.features.networks.impl.R
 import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
-import io.element.android.libraries.designsystem.components.async.AsyncActionViewDefaults
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
@@ -194,7 +195,13 @@ fun NewChatView(
     AsyncActionView(
         async = state.startAction,
         progressDialog = {
-            AsyncActionViewDefaults.ProgressDialog(progressText = stringResource(CommonStrings.common_starting_chat))
+            // The bridge can take minutes to answer. Cancel and Back both end the wait.
+            ProgressDialog(
+                text = stringResource(CommonStrings.common_starting_chat),
+                properties = DialogProperties(dismissOnClickOutside = false),
+                showCancelButton = true,
+                onDismissRequest = { state.eventSink(NewChatEvent.CancelStart) },
+            )
         },
         onSuccess = onRoomReady,
         errorMessage = { error ->

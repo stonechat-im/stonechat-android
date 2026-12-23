@@ -16,6 +16,12 @@ plugins {
 
 android {
     namespace = "ca.gureet.stonechat.features.networks.impl"
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 setupDependencyInjection()
@@ -41,7 +47,7 @@ dependencies {
     // M15: the cookie login's web view (WebViewCompat, WebViewFeature, ProfileStore). Already in the catalog.
     implementation(libs.androidx.webkit)
 
-    testCommonDependencies(libs)
+    testCommonDependencies(libs, includeTestComposeView = true)
     testImplementation(projects.features.networks.test)
     testImplementation(projects.libraries.androidutils)
     testImplementation(projects.libraries.matrix.test)

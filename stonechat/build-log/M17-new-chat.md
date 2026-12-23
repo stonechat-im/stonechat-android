@@ -46,6 +46,7 @@ No new external dependency. `features:networks:api` and `impl` now depend on `fe
 - A contact is asked for by the Matrix ID of the bridge's own user for them, which every bridge understands (Instagram cannot look a username up).
 - The app joins the room that the user's own bridge returns for the chat it was just asked to make.
 - A bridge that does not announce a way to find people is not offered.
+- "Starting chat" can be ended with Cancel or Back (audit A02-39): the bridge may load the chat's history before it answers, and the app waits up to 210 seconds. Cancel ends the wait only. If the bridge makes the chat all the same, it comes into the inbox like any other new chat, so nothing is said about it.
 - Small differences from the mockup `NewChat`: no "New group" row, chips 8 dp apart (mockup 6), "Send with" 12 dp below the search (mockup 16), and chips are text only, as drawn there.
 - The branch is `claude/project-thread-stggeh`, not `m/17-...`, as the session required.
 
@@ -57,7 +58,7 @@ No new external dependency. `features:networks:api` and `impl` now depend on `fe
 
 1. Install the debug APK over the Dec 15 build.
 2. Tap the New chat button. The linked networks show as chips under "Send with", WhatsApp's contacts below.
-3. Tap a contact. The chat opens.
+3. Tap a contact. The chat opens. If "Starting chat" stays up for long, Cancel leads back to the list.
 4. New chat again, type a number with `+` and the country code, and tap "Chat with +…". The chat opens, or the app says the number is not on WhatsApp.
 5. Pick the Instagram chip and type a name. Matching people show; tap one.
 6. Tap the Matrix chip. Element's Start chat opens; back returns to New chat.
