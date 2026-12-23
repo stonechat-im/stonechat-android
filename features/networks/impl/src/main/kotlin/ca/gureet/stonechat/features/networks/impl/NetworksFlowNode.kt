@@ -28,6 +28,7 @@ import io.element.android.libraries.architecture.BackstackView
 import io.element.android.libraries.architecture.BaseFlowNode
 import io.element.android.libraries.architecture.createNode
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.parcelize.Parcelize
 
 /** Networks: the list, and a login for one network. */
@@ -47,6 +48,8 @@ class NetworksFlowNode(
     plugins = plugins,
 ) {
     private val firstRunCallback: NetworksEntryPoint.FirstRunCallback? = plugins.filterIsInstance<NetworksEntryPoint.FirstRunCallback>().firstOrNull()
+
+    private val callback: NetworksEntryPoint.Callback? = plugins.filterIsInstance<NetworksEntryPoint.Callback>().firstOrNull()
 
     sealed interface NavTarget : Parcelable {
         @Parcelize
@@ -78,6 +81,10 @@ class NetworksFlowNode(
             NavTarget.Root -> {
                 val callback = object : NetworksListNode.Callback {
                     override fun openLogin(bridgeUrl: String, existingLoginId: String?) = this@NetworksFlowNode.openLogin(bridgeUrl, existingLoginId)
+
+                    override fun openRoom(roomId: RoomId) {
+                        this@NetworksFlowNode.callback?.openRoom(roomId)
+                    }
                 }
                 createNode<NetworksListNode>(buildContext, plugins = listOf(callback))
             }

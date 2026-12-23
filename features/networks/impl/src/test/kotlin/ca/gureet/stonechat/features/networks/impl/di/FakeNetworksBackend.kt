@@ -10,6 +10,9 @@ package ca.gureet.stonechat.features.networks.impl.di
 import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
 import ca.gureet.stonechat.features.networks.api.Network
 import ca.gureet.stonechat.features.networks.api.RefreshResult
+import ca.gureet.stonechat.features.networks.impl.client.BridgeError
+import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
+import ca.gureet.stonechat.features.networks.impl.client.Whoami
 import ca.gureet.stonechat.features.networks.impl.login.FakeBridgeLoginApi
 import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
 import kotlinx.coroutines.CompletableDeferred
@@ -46,6 +49,10 @@ internal class FakeNetworksBackend(
         onRefresh()
         return refreshResult
     }
+
+    var whoamiResult: (String) -> BridgeResult<Whoami> = { BridgeResult.Failure(BridgeError.Unreachable) }
+
+    override suspend fun whoami(bridgeUrl: String) = whoamiResult(bridgeUrl)
 
     var requestRefreshCount = 0
         private set

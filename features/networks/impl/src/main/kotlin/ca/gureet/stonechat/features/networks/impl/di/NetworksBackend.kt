@@ -11,6 +11,8 @@ import ca.gureet.stonechat.features.networks.api.Network
 import ca.gureet.stonechat.features.networks.api.NetworksSessionStarter
 import ca.gureet.stonechat.features.networks.api.RefreshResult
 import ca.gureet.stonechat.features.networks.impl.client.BridgeLoginApi
+import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
+import ca.gureet.stonechat.features.networks.impl.client.Whoami
 import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
 import kotlinx.coroutines.flow.StateFlow
 
@@ -27,6 +29,9 @@ internal interface NetworksBackend {
     fun isListed(bridgeUrl: String): Boolean
 
     suspend fun refresh(): RefreshResult
+
+    /** What one bridge says about itself and the user now. The bridge must be [isListed]. */
+    suspend fun whoami(bridgeUrl: String): BridgeResult<Whoami>
 
     /** Asks the session's loop for a refresh with retries, and returns at once. */
     fun requestRefresh()
@@ -50,6 +55,8 @@ internal class SessionNetworksBackend(
     override fun isListed(bridgeUrl: String) = session.discoveredBridges.contains(bridgeUrl)
 
     override suspend fun refresh() = session.registry.refresh()
+
+    override suspend fun whoami(bridgeUrl: String) = session.provisioningClient.whoami(bridgeUrl)
 
     override fun requestRefresh() = starter.requestRefresh()
 

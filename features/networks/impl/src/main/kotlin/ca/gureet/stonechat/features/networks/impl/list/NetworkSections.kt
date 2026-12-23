@@ -74,4 +74,5 @@ private fun Network.row(login: NetworkLogin?, status: RowStatus, isManual: Boole
     status = status,
     canConnect = loginFlows.any { it.isSupported },
     isManual = isManual,
+    hasBot = botUserId != null,
 )
