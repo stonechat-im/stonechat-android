@@ -85,6 +85,20 @@ How GitHub shows them (checked through `gh api repos/gureetk/stonechat-android/a
 
 **After every upstream merge**, compare `.github/workflows/` with the list above. A workflow file that Element added since the last merge is enabled by default in the fork. Ask the owner to disable it and add it to the list.
 
+## Stonechat's own checks
+
+`.github/workflows/stonechat-checks.yml` ("Stonechat checks") runs on every pull request into `stonechat` and on every push to it. It does the part of Element's `quality.yml` and `tests.yml` that protects the edits:
+
+- **Code style.** `./gradlew ktlintCheck detekt` on the whole repository, with Element's settings. One finding fails it.
+- **Unit tests of every edited module**, Element's tests included. `stonechat/scripts/edited_modules.py` makes the list from the code (Stonechat's files and the `STONECHAT` marks), so a new module or a new edit is in it without a change to the workflow.
+
+ktlint also runs in a Claude workspace, without Gradle, and `--format` repairs most of what it finds. Before a push (the version is in `gradle/libs.versions.toml`):
+
+```
+curl -sSLo /tmp/ktlint.jar https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar
+git diff --name-only --diff-filter=d origin/stonechat -- '*.kt' '*.kts' | xargs java -jar /tmp/ktlint.jar --format --relative
+```
+
 ## How builders merge
 
 Builders squash-merge their own pull request once CI is green, with the title `MNN: <title>`, and open pull requests through the REST API (`gh pr create` does not work).
