@@ -838,4 +838,78 @@ class ProvisioningClientTest {
         // The app's client is not changed.
         assertThat(app.interceptors).containsExactly(userAgent, logging).inOrder()
     }
+
+    @Test
+    fun `capabilities are read from v3`() = io {
+        answer(200, """{"resolve_identifier":{"create_dm":true,"lookup_phone":true,"contact_list":true},"group_creation":{}}""")
+        val result = client.chatCapabilities(bridgeUrl)
+        assertThat(result).isEqualTo(BridgeResult.Success(ChatCapabilities(createDm = true, lookupPhone = true, contactList = true)))
+        assertThat(server.takeRequest().pathOnly()).isEqualTo("/bridge/_matrix/provision/v3/capabilities")
+    }
+
+    @Test
+    fun `contacts are asked for the login and decoded`() = io {
+        answer(
+            200,
+            """{"contacts":[{"id":"15550100","name":"Test Person","avatar_url":"mxc://example.org/a","identifiers":["tel:+15550100"],""" +
+                """"mxid":"@whatsapp_15550100:example.org","dm_room_mxid":"!dm:example.org"},null,{"id":""}]}""",
+        )
+        answer(200, """{"contacts":null}""")
+
+        val contacts = (client.contacts(bridgeUrl, "login-1") as BridgeResult.Success).value
+
+        assertThat(contacts).containsExactly(
+            BridgeUser(
+                id = "15550100",
+                name = "Test Person",
+                avatarMxcUrl = "mxc://example.org/a",
+                identifiers = listOf("tel:+15550100"),
+                ghostUserId = UserId("@whatsapp_15550100:example.org"),
+                dmRoomId = RoomId("!dm:example.org"),
+            )
+        )
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("GET")
+        assertThat(request.pathOnly()).isEqualTo("/bridge/_matrix/provision/v3/contacts")
+        assertThat(request.requestUrl!!.queryParameter("login_id")).isEqualTo("login-1")
+        assertThat(request.requestUrl!!.queryParameter("user_id")).isEqualTo("@user:example.org")
+        assertThat((client.contacts(bridgeUrl, "login-1") as BridgeResult.Success).value).isEmpty()
+    }
+
+    @Test
+    fun `search posts the query`() = io {
+        answer(200, """{"results":[{"id":"1","name":"Test Person"}]}""")
+
+        val found = (client.searchUsers(bridgeUrl, "login-1", "te \"st") as BridgeResult.Success).value
+
+        assertThat(found.map { it.name }).containsExactly("Test Person")
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("POST")
+        assertThat(request.pathOnly()).isEqualTo("/bridge/_matrix/provision/v3/search_users")
+        assertThat(request.requestUrl!!.queryParameter("login_id")).isEqualTo("login-1")
+        assertThat(request.body.readUtf8()).isEqualTo("""{"query":"te \"st"}""")
+    }
+
+    @Test
+    fun `create_dm gives the chat's room`() = io {
+        answer(201, """{"id":"15550100","mxid":"@whatsapp_15550100:example.org","dm_room_mxid":"!dm:example.org"}""")
+
+        val user = (client.createDm(bridgeUrl, "login-1", "+15550100") as BridgeResult.Success).value
+
+        assertThat(user.dmRoomId).isEqualTo(RoomId("!dm:example.org"))
+        val request = server.takeRequest()
+        assertThat(request.method).isEqualTo("POST")
+        assertThat(request.pathOnly()).isEqualTo("/bridge/_matrix/provision/v3/create_dm/+15550100")
+        assertThat(request.requestUrl!!.queryParameter("login_id")).isEqualTo("login-1")
+    }
+
+    @Test
+    fun `create_dm without a room is not an answer, and a refusal keeps its words`() = io {
+        answer(200, """{"id":"15550100"}""")
+        answer(404, """{"errcode":"M_NOT_FOUND","error":"not on the network"}""")
+
+        assertThat(client.createDm(bridgeUrl, "login-1", "+15550100")).isEqualTo(BridgeResult.Failure(BridgeError.MalformedAnswer))
+        val refused = client.createDm(bridgeUrl, "login-1", "+15550100") as BridgeResult.Failure
+        assertThat((refused.error as BridgeError.NotFound).message).isEqualTo("not on the network")
+    }
 }
