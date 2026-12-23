@@ -1,0 +1,105 @@
+# Copyright (c) 2026 gureet
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Please see LICENSE files in the repository root for full details.
+
+# M17: New chat through the bridge. The rig's bridge has a two-person contact list and takes a typed name
+# (testrig/dummy/stonechat_people.go). Both paths end in the new chat's screen; the Matrix chip leads to Element's.
+appId: ca.gureet.stonechat.debug
+---
+- tapOn:
+    text: "Wait"
+    optional: true
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: "stonechat-inbox-list"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 60000
+# A contact.
+- tapOn:
+    id: "stonechat-inbox-new-chat"
+- extendedWaitUntil:
+    visible: "Rig Alice"
+    timeout: 60000
+- assertVisible: "Rig Bruno"
+- assertVisible:
+    id: "stonechat-newchat-chip"
+- takeScreenshot: build/maestro/200-NewChatContacts
+- tapOn: "Rig Alice"
+- extendedWaitUntil:
+    visible:
+      id: "timeline"
+    timeout: 90000
+- takeScreenshot: build/maestro/201-NewChatFromContact
+- back
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 30000
+# A typed name nobody in the list has.
+- tapOn:
+    id: "stonechat-inbox-new-chat"
+- extendedWaitUntil:
+    visible: "Rig Alice"
+    timeout: 60000
+- tapOn:
+    id: "stonechat-newchat-search"
+- inputText: "rigtyped"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-newchat-suggestion"
+    timeout: 30000
+- assertNotVisible: "Rig Bruno"
+- takeScreenshot: build/maestro/202-NewChatTyped
+- tapOn:
+    id: "stonechat-newchat-suggestion"
+- extendedWaitUntil:
+    visible:
+      id: "timeline"
+    timeout: 90000
+- takeScreenshot: build/maestro/203-NewChatFromTypedName
+# The first back closes the keyboard when the chat opened with it still up.
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: "stonechat-inbox-list"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 30000
+# Matrix is one chip away, and back leads to New chat again.
+- tapOn:
+    id: "stonechat-inbox-new-chat"
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-newchat-matrix"
+    timeout: 30000
+- tapOn:
+    id: "stonechat-newchat-matrix"
+- extendedWaitUntil:
+    visible: "New room"
+    timeout: 30000
+- takeScreenshot: build/maestro/204-NewChatMatrix
+- back
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-newchat"
+    timeout: 30000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 30000
