@@ -1,8 +1,8 @@
 # F02 No false sender warning on bridged messages
 
-Status: in progress
+Status: done
 Date: 2026-12-23
-Branch and pull request: `claude/project-thread-i0z3zg`
+Branch and pull request: `claude/project-thread-i0z3zg`, pull request #28 (left open for the owner)
 Upstream base: Element X v26.11.1 (`stonechat` at `979708e4`)
 
 ## Result
@@ -19,7 +19,10 @@ The warning is removed only when all of these hold:
 4. Either the sender is a ghost of that bot on the same server (bot `whatsappbot`, ghosts `whatsapp_…`), or the sender is the user and the decrypted content carries the double puppet mark.
 
 ## How it was verified
-Not run yet.
+CI on the code commit `e3c5ed2f` (workflow run 51253752636 and the rig run):
+- `fdroid` debug build: green.
+- Unit tests: green on the second attempt, including `BridgeShieldsTest`, the new case in `DefaultRoomOriginsTest`, and Element's `TimelineItemsFactoryTest`, `TimelinePresenterTest` and `PinnedMessagesListPresenterTest`. On the first attempt, tests that need Robolectric failed in two modules (one of them untouched) because the Android jar could not be downloaded from Maven Central.
+- Emulator smoke test: green (first attempt). Networks rig: green.
 
 Not verified: a phone; the user's server; a real bridge. The test rig has no encrypted bridge.
 
