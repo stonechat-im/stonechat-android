@@ -82,12 +82,13 @@ jobs:
       - name: Unit tests of the inbox modules
         if: ${{ !cancelled() }}
         run: ./gradlew :features:inbox:impl:testDebugUnitTest --stacktrace --no-configuration-cache
+      # F02: the timeline items factory also drops the warnings a room's bridge explains, so the Element tests built on it run too.
       # M10: the chat's network label, and Element's MessagesPresenterTest (its factory gained the room origins). Neon audit M13-10: and the
       # Element view tests of the screens whose hidden entries are now parameters (MessagesViewTest, StartChatViewTest).
       - name: Unit tests of the chat screen (messages module)
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --tests '*TimelineItemsFactoryTest*' --tests '*TimelinePresenterTest*' --tests '*PinnedMessagesListPresenterTest*' --stacktrace --no-configuration-cache
           ./gradlew :features:startchat:impl:testDebugUnitTest --tests '*StartChatViewTest*' --stacktrace --no-configuration-cache
       # Neon audit M13-7: the no-op call entry point that replaces Element's (Element's DefaultElementCallEntryPointTest still builds its own).
       - name: Unit tests of the hidden calls (call module)
