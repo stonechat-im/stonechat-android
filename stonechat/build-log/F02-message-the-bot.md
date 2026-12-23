@@ -1,8 +1,8 @@
 # F02 Message the bridge bots
 
-Status: in progress
+Status: done
 Date: 2026-12-23
-Branch and pull request: `claude/project-thread-ji5xi3`
+Branch and pull request: `claude/project-thread-ji5xi3`, https://github.com/stonechat-im/stonechat-android/pull/30
 Upstream base: `v26.11.1` (unchanged)
 
 ## Result
@@ -11,7 +11,15 @@ The inbox hides the chats with the bridges' bots, so there was no way to reach a
 
 ## How it was verified
 
-See the pull request.
+On 3e05ba5a1:
+
+- Build workflow, run 51254885884: the fdroid debug APKs built; the unit tests of the networks modules passed (585 run, 0 failed, 8 skipped), with `BotChatOpenerTest` 15 of 15; the previews rendered.
+- Networks rig workflow, run 51254885783: `BotChatBridgeRigTest` 1 of 1 and `BridgeRigTest` 7 of 7 against the rig bridge, so the bot publishes device keys, the chat with it is marked as the management room, and `help` is answered without a prefix.
+- Emulator smoke test (same build workflow run): passed. In `21_message_bot` the bot's chat opened from Settings > Networks with the management room welcome and no "Not encrypted" badge, `help` got the management room's help, and the same chat opened again. `01_signin` needed its second try, as it has in runs on `stonechat`.
+
+Previews, in `stonechat/build-log/img/F02/` (day and night): `networks-bot-sheet-connected`, `networks-bot-sheet-not-connected`, `networks-bot-chat-error`.
+
+Not verified: nothing was tried on a phone, and no older unencrypted bot chat was encrypted against a real bridge (unit tests only).
 
 ## Changes
 
