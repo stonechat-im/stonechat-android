@@ -106,7 +106,15 @@ class WebLoginRulesTest {
     @Test
     fun `subresources to an IP address, a local name or cleartext are refused, others are not (Neon 5)`() {
         val rules = rulesFor(aCookieStep(aField("a", aSource(CookieSourceType.COOKIE, "a"))))
-        for (url in listOf("http://127.0.0.1:8080/x", "https://127.0.0.1/x", "http://localhost/x", "https://router.local/x", "http://cdn.example.net/lib.js", "https://[::1]/")) {
+        val refused = listOf(
+            "http://127.0.0.1:8080/x",
+            "https://127.0.0.1/x",
+            "http://localhost/x",
+            "https://router.local/x",
+            "http://cdn.example.net/lib.js",
+            "https://[::1]/",
+        )
+        for (url in refused) {
             assertThat(rules.blocksSubresource(url)).isTrue()
         }
         for (url in listOf("https://cdn.example.net/lib.js", "https://login.example.org/api", "data:text/plain,x", "blob:https://login.example.org/1")) {

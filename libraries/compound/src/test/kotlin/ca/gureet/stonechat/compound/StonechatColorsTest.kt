@@ -208,10 +208,27 @@ class StonechatColorsTest {
     )
 
     private val accentTokens = listOf(
-        "bgAccentRest", "bgAccentHovered", "bgAccentPressed", "bgAccentSelected", "bgAccentSubtle", "bgBadgeAccent", "textBadgeAccent",
-        "borderAccentPrimary", "borderAccentSubtle", "iconAccentPrimary", "iconAccentTertiary", "textActionAccent",
-        "gradientActionStop1", "gradientActionStop2", "gradientActionStop3", "gradientActionStop4",
-        "gradientSubtleStop1", "gradientSubtleStop2", "gradientSubtleStop3", "gradientSubtleStop4", "gradientSubtleStop5",
+        "bgAccentRest",
+        "bgAccentHovered",
+        "bgAccentPressed",
+        "bgAccentSelected",
+        "bgAccentSubtle",
+        "bgBadgeAccent",
+        "textBadgeAccent",
+        "borderAccentPrimary",
+        "borderAccentSubtle",
+        "iconAccentPrimary",
+        "iconAccentTertiary",
+        "textActionAccent",
+        "gradientActionStop1",
+        "gradientActionStop2",
+        "gradientActionStop3",
+        "gradientActionStop4",
+        "gradientSubtleStop1",
+        "gradientSubtleStop2",
+        "gradientSubtleStop3",
+        "gradientSubtleStop4",
+        "gradientSubtleStop5",
     )
 
     private val lightRamp = mapOf(

@@ -22,12 +22,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag as semanticsTestTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import ca.gureet.stonechat.features.networks.api.R as NetworksApiR
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
@@ -61,6 +59,8 @@ import io.element.android.libraries.matrix.ui.components.switchaccount.AccountSw
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.strings.CommonStrings
+import androidx.compose.ui.semantics.testTag as semanticsTestTag
+import ca.gureet.stonechat.features.networks.api.R as NetworksApiR
 
 @Composable
 fun PreferencesRootView(

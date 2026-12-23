@@ -29,11 +29,11 @@ import ca.gureet.stonechat.features.networks.impl.login.web.WebFeatures
 import ca.gureet.stonechat.features.networks.impl.login.web.WebLoginPage
 import ca.gureet.stonechat.features.networks.impl.login.web.checkCookieStep
 import ca.gureet.stonechat.features.networks.impl.login.web.readInstalledWebFeatures
-import io.element.android.libraries.core.meta.BuildMeta
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope

@@ -10,9 +10,9 @@ package io.element.android.features.preferences.impl
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import ca.gureet.stonechat.features.appearance.test.FakeAppearanceEntryPoint
+import ca.gureet.stonechat.features.networks.test.FakeNetworksEntryPoint
 import ca.gureet.stonechat.features.privacy.test.FakePrivacyEntryPoint
 import ca.gureet.stonechat.features.push.test.FakePushEntryPoint
-import ca.gureet.stonechat.features.networks.test.FakeNetworksEntryPoint
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat

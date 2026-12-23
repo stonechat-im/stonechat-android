@@ -37,8 +37,10 @@ class ManualTagStoreTest {
         }
         val reloaded = aStore().apply { load() }
         assertThat(reloaded.tags.value).containsExactly(
-            room(1), ManualEntry(ManualTag.Network("whatsapp"), "WhatsApp", "mxc://example.org/wa"),
-            room(2), ManualEntry(ManualTag.None),
+            room(1),
+            ManualEntry(ManualTag.Network("whatsapp"), "WhatsApp", "mxc://example.org/wa"),
+            room(2),
+            ManualEntry(ManualTag.None),
         )
     }
 
@@ -94,8 +96,10 @@ class ManualTagStoreTest {
         val tags = aStore().apply { load() }.tags.value
         // No network and no "none", or a network that cleans to nothing: dropped. A name that cleans to nothing: none.
         assertThat(tags).containsExactly(
-            room(4), ManualEntry(ManualTag.Network("whatsapp"), null, null),
-            room(5), ManualEntry(ManualTag.None),
+            room(4),
+            ManualEntry(ManualTag.Network("whatsapp"), null, null),
+            room(5),
+            ManualEntry(ManualTag.None),
         )
     }
 

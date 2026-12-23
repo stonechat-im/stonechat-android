@@ -107,7 +107,6 @@ class StonechatSettingsRootViewTest : RobolectricTest() {
     }
 }
 
-
 private fun AndroidComposeUiTest<ComponentActivity>.setView(
     state: PreferencesRootState,
     stonechatState: StonechatSettingsState = aStonechatSettingsPreview().stonechat,

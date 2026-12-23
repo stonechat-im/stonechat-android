@@ -176,7 +176,10 @@ class DefaultRoomOriginsTest {
         val ghostMade = bridgedRoom(2, creator = "@whatsapp_123:example.org")
         val unknownCreators = bridgedRoom(3).also { gateway.creatorsOf.remove(it) }
         val otherServer = bridgedRoom(4, creator = "@someone:other.example")
-        val space = bridgedRoom(5).also { gateway.notSpaces -= it; gateway.spaces += it }
+        val space = bridgedRoom(5).also {
+            gateway.notSpaces -= it
+            gateway.spaces += it
+        }
         val invited = bridgedRoom(6).also { gateway.memberships[it] = RoomMembership.INVITED }
         val treeLabelled = bridgedRoom(7)
         registry.roomBadges.value = mapOf(treeLabelled to whatsapp)

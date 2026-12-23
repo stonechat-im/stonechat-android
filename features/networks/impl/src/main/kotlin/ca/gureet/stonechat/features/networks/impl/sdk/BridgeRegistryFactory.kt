@@ -7,13 +7,13 @@
 
 package ca.gureet.stonechat.features.networks.impl.sdk
 
+import ca.gureet.stonechat.features.networks.api.BridgeRegistry
 import ca.gureet.stonechat.features.networks.impl.client.AccessTokenProvider
 import ca.gureet.stonechat.features.networks.impl.client.ProvisioningClient
 import ca.gureet.stonechat.features.networks.impl.discovery.BridgeDiscovery
 import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
 import ca.gureet.stonechat.features.networks.impl.http.deriveBridgeHttpClient
 import ca.gureet.stonechat.features.networks.impl.http.deriveWaitHttpClient
-import ca.gureet.stonechat.features.networks.api.BridgeRegistry
 import ca.gureet.stonechat.features.networks.impl.origin.DefaultRoomOrigins
 import ca.gureet.stonechat.features.networks.impl.origin.HomeserverStateClient
 import ca.gureet.stonechat.features.networks.impl.origin.MANUAL_TAGS_FILE_NAME

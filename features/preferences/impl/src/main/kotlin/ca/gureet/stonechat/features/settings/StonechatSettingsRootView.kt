@@ -7,7 +7,6 @@
 
 package ca.gureet.stonechat.features.settings
 
-import ca.gureet.stonechat.features.push.api.PushStatus
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -35,6 +34,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.gureet.stonechat.features.networks.api.NetworksCount
+import ca.gureet.stonechat.features.push.api.PushStatus
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -151,7 +151,11 @@ fun StonechatSettingsRootView(
             title = R.string.stonechat_settings_privacy,
             // Element's rule: the secure-backup row shows once the session needs no more verifying.
             subtitle = stringResource(
-                if (state.preferencesAccountState.showSecureBackup) R.string.stonechat_settings_privacy_verified else R.string.stonechat_settings_privacy_not_verified
+                if (state.preferencesAccountState.showSecureBackup) {
+                    R.string.stonechat_settings_privacy_verified
+                } else {
+                    R.string.stonechat_settings_privacy_not_verified
+                }
             ),
             tag = StonechatSettingsTestTag.PRIVACY,
             showBadge = state.preferencesAccountState.showSecureBackupBadge,

@@ -74,8 +74,10 @@ data class InboxRowMenu(
     val manualTag: ManualTag?,
     /** The networks to choose from. */
     val networkChoices: ImmutableList<InboxChip>,
-    // M8b: from the chat's row (main list, favourites or search results), so they follow the room's changes.
-    /** "Mark as read" when true, else "Mark as unread" (Element's `hasNewContent`). */
+    /**
+     * "Mark as read" when true, else "Mark as unread" (Element's `hasNewContent`). This and the three below come from the
+     * chat's row (main list, favourites or search results), so they follow the room's changes.
+     */
     val hasNewContent: Boolean = false,
     val isFavorite: Boolean = false,
     val isMuted: Boolean = false,

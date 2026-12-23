@@ -24,8 +24,6 @@ import ca.gureet.stonechat.features.inbox.impl.datasource.InboxRequestsDataSourc
 import ca.gureet.stonechat.features.inbox.impl.datasource.toInboxNetwork
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanner
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanners
-import ca.gureet.stonechat.features.push.api.PushBanner
-import ca.gureet.stonechat.features.push.api.PushStatusService
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChip
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChipSelection
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChips
@@ -35,6 +33,8 @@ import ca.gureet.stonechat.features.inbox.impl.search.InboxSearchPresenter
 import ca.gureet.stonechat.features.inbox.impl.search.InboxSearchResults
 import ca.gureet.stonechat.features.networks.api.NetworksSummary
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
+import ca.gureet.stonechat.features.push.api.PushBanner
+import ca.gureet.stonechat.features.push.api.PushStatusService
 import dev.zacsweers.metro.Inject
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.leaveroom.api.LeaveRoomEvent

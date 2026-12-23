@@ -69,7 +69,10 @@ class InboxDataSourceTest {
     @Test
     fun `the list is created with a page size of 20`() = runTest {
         var pageSize = 0
-        val roomListService = FakeRoomListService(createRoomListLambda = { size -> pageSize = size; FakeDynamicRoomList(pageSize = size) })
+        val roomListService = FakeRoomListService(createRoomListLambda = { size ->
+            pageSize = size
+            FakeDynamicRoomList(pageSize = size)
+        })
         createDataSource(roomListService)
         assertThat(pageSize).isEqualTo(20)
     }

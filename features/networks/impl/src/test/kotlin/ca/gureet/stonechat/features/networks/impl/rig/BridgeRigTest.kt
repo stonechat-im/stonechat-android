@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
 import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.impl.client.BridgeError
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
+import ca.gureet.stonechat.features.networks.impl.client.CookieSourceType
 import ca.gureet.stonechat.features.networks.impl.client.InputFieldType
 import ca.gureet.stonechat.features.networks.impl.client.LoginStep
 import ca.gureet.stonechat.features.networks.impl.client.ProvisioningClient
@@ -21,14 +22,13 @@ import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveryResult
 import ca.gureet.stonechat.features.networks.impl.http.deriveBridgeHttpClient
 import ca.gureet.stonechat.features.networks.impl.http.deriveWaitHttpClient
 import ca.gureet.stonechat.features.networks.impl.login.LoginProgress
-import ca.gureet.stonechat.features.networks.impl.client.CookieSourceType
+import ca.gureet.stonechat.features.networks.impl.login.LoginRunner
 import ca.gureet.stonechat.features.networks.impl.login.WebRefusalReason
+import ca.gureet.stonechat.features.networks.impl.login.toLoginFailure
 import ca.gureet.stonechat.features.networks.impl.login.web.CookieLoginCollector
 import ca.gureet.stonechat.features.networks.impl.login.web.UrlPolicy
 import ca.gureet.stonechat.features.networks.impl.login.web.WebFeatures
 import ca.gureet.stonechat.features.networks.impl.login.web.checkCookieStep
-import ca.gureet.stonechat.features.networks.impl.login.LoginRunner
-import ca.gureet.stonechat.features.networks.impl.login.toLoginFailure
 import ca.gureet.stonechat.features.networks.impl.origin.BridgeInfoChoice
 import ca.gureet.stonechat.features.networks.impl.origin.HomeserverStateClient
 import ca.gureet.stonechat.features.networks.impl.origin.StateAnswer
@@ -136,8 +136,10 @@ class BridgeRigTest {
         val client = client(freshUser, freshToken)
 
         val before = (client.whoami(bridge) as BridgeResult.Success).value
-        report("whoami before login: network ${before.networkId} (${before.networkName}), bot ${before.botUserId}, " +
-            "flows ${before.loginFlows.map { it.id }}, logins ${before.logins.size}, version ${client.knownVersion(bridge)}")
+        report(
+            "whoami before login: network ${before.networkId} (${before.networkName}), bot ${before.botUserId}, " +
+                "flows ${before.loginFlows.map { it.id }}, logins ${before.logins.size}, version ${client.knownVersion(bridge)}"
+        )
         assertThat(before.networkId).isNotEmpty()
         assertThat(before.botUserId).isNotEmpty()
         assertThat(before.loginFlows.map { it.id }).contains("password")
@@ -198,7 +200,9 @@ class BridgeRigTest {
         val again = client.submitUserInput(bridge, step, values)
         report("M12 the same submit again (same txn_id): ${describe(again)}")
         val cancelled = client.cancelLogin(bridge, step.loginId)
-        report("M12 cancel after the failure: ${if (cancelled is BridgeResult.Success) "ok" else (cancelled as BridgeResult.Failure).error.javaClass.simpleName}")
+        report(
+            "M12 cancel after the failure: ${if (cancelled is BridgeResult.Success) "ok" else (cancelled as BridgeResult.Failure).error.javaClass.simpleName}"
+        )
 
         // The runner, as the screen drives it: the form, the answer, the end.
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -328,8 +332,10 @@ class BridgeRigTest {
             }
             gateway.poll()
             val chats = registry.roomsOf(whoami.networkId!!)
-            report("after $rounds refreshes: space ${gateway.membership(space)}, ${chats.size} chats, " +
-                "joined ${chats.count { gateway.membership(it) == RoomMembership.JOINED }}, outsider ${gateway.membership(outsiderRoom)}")
+            report(
+                "after $rounds refreshes: space ${gateway.membership(space)}, ${chats.size} chats, " +
+                    "joined ${chats.count { gateway.membership(it) == RoomMembership.JOINED }}, outsider ${gateway.membership(outsiderRoom)}"
+            )
             assertThat(registry.networks.value.single().reachability).isEqualTo(BridgeReachability.REACHABLE)
             assertThat(gateway.membership(space)).isEqualTo(RoomMembership.JOINED)
             assertThat(chats.size).isAtLeast(3)
@@ -358,8 +364,11 @@ class BridgeRigTest {
         gateway.poll()
         // The SDK's level 1: a child space of a joined top space lists all its descendants.
         val guildFilter = gateway.spaceFilters.value.firstOrNull { it.spaceId == fx.guild }
-        report("level 1 filter of the guild: ${guildFilter?.descendants?.size ?: "absent"} rooms, " +
-            "holds the category ${guildFilter?.descendants?.contains(fx.category)}, holds the guild chat ${guildFilter?.descendants?.contains(fx.guildChat)}")
+        report(
+            "level 1 filter of the guild: ${guildFilter?.descendants?.size ?: "absent"} rooms, " +
+                "holds the category ${guildFilter?.descendants?.contains(fx.category)}, " +
+                "holds the guild chat ${guildFilter?.descendants?.contains(fx.guildChat)}"
+        )
         assertThat(guildFilter).isNotNull()
         assertThat(guildFilter!!.descendants).containsAtLeast(fx.category, fx.guildChat)
 
@@ -374,10 +383,12 @@ class BridgeRigTest {
                 .orEmpty()
         }
         val origins = combineOrigins(registry.roomBadges.value, registry.networks.value, found, emptyMap(), ownServer)
-        report("nested: ${nestedChats.count { it in rooms }} of ${nestedChats.size} chats badged by the walk, " +
-            "${nestedChats.count { origins.badges[it]?.networkId == networkId }} by bridge info, " +
-            "joined ${(fx.treeRooms).count { gateway.membership(it) == RoomMembership.JOINED }} of ${fx.treeRooms.size} tree rooms; " +
-            "outsider space ${gateway.membership(fx.outsiderSpace)}, its chat badged ${registry.networkFor(fx.outsiderChat) != null}")
+        report(
+            "nested: ${nestedChats.count { it in rooms }} of ${nestedChats.size} chats badged by the walk, " +
+                "${nestedChats.count { origins.badges[it]?.networkId == networkId }} by bridge info, " +
+                "joined ${(fx.treeRooms).count { gateway.membership(it) == RoomMembership.JOINED }} of ${fx.treeRooms.size} tree rooms; " +
+                "outsider space ${gateway.membership(fx.outsiderSpace)}, its chat badged ${registry.networkFor(fx.outsiderChat) != null}"
+        )
         fx.treeRooms.forEach { assertThat(gateway.membership(it)).isEqualTo(RoomMembership.JOINED) }
         nestedChats.forEach {
             assertThat(registry.networkFor(it)).isNull()
@@ -411,15 +422,19 @@ class BridgeRigTest {
         val legacy = reader.bridgeInfoEvents(fx.legacy)
         val legacyChoice = choose(legacy)
         val legacyLabel = legacyChoice?.let { labelOf(it.candidates, ownServer, networks) }
-        report("legacy chat: ${legacy.javaClass.simpleName}, ${(legacy as? StateAnswer.Events)?.events?.size} bridge info events, " +
-            "candidates ${legacyChoice?.candidates?.size}, protocol ${legacyLabel?.first?.protocolId}, labelled ${legacyLabel?.second?.networkId}")
+        report(
+            "legacy chat: ${legacy.javaClass.simpleName}, ${(legacy as? StateAnswer.Events)?.events?.size} bridge info events, " +
+                "candidates ${legacyChoice?.candidates?.size}, protocol ${legacyLabel?.first?.protocolId}, labelled ${legacyLabel?.second?.networkId}"
+        )
         assertThat(legacyLabel?.first?.protocolId).isEqualTo(fx.protocolId)
         assertThat(legacyLabel?.first?.bridgeBot).isEqualTo(fx.bot)
         assertThat(legacyLabel?.first?.groupId).isNull()
 
         val origins = combineOrigins(emptyMap(), networks, mapOf(fx.legacy to legacyChoice!!.candidates), emptyMap(), ownServer)
-        report("protocol ${fx.protocolId}, network_id ${network.networkId}, bridge type ${network.bridgeType}: " +
-            "the legacy chat's badge is ${origins.badges[fx.legacy]?.networkId}")
+        report(
+            "protocol ${fx.protocolId}, network_id ${network.networkId}, bridge type ${network.bridgeType}: " +
+                "the legacy chat's badge is ${origins.badges[fx.legacy]?.networkId}"
+        )
         assertThat(origins.badges[fx.legacy]?.networkId).isEqualTo(fx.networkId)
 
         val community = reader.bridgeInfoEvents(fx.communityChats.first())
@@ -439,9 +454,11 @@ class BridgeRigTest {
         val selfNamed = reader.bridgeInfoEvents(fx.selfNamed)
         val selfChoice = choose(selfNamed)
         val selfOrigins = combineOrigins(emptyMap(), networks, mapOf(fx.selfNamed to selfChoice!!.candidates), emptyMap(), ownServer)
-        report("self-named chat: ${selfNamed.javaClass.simpleName}, candidates ${selfChoice.candidates.size} " +
-            "(protocols ${selfChoice.candidates.map { it.protocolId }}), labelled ${labelOf(selfChoice.candidates, ownServer, networks) != null}, " +
-            "badge ${selfOrigins.badges[fx.selfNamed]?.networkId}, chips ${selfOrigins.networks.map { it.networkId }}")
+        report(
+            "self-named chat: ${selfNamed.javaClass.simpleName}, candidates ${selfChoice.candidates.size} " +
+                "(protocols ${selfChoice.candidates.map { it.protocolId }}), labelled ${labelOf(selfChoice.candidates, ownServer, networks) != null}, " +
+                "badge ${selfOrigins.badges[fx.selfNamed]?.networkId}, chips ${selfOrigins.networks.map { it.networkId }}"
+        )
         assertThat(selfChoice.candidates.map { it.protocolId }).containsAtLeast(fx.protocolId, "fixture-fake")
         assertThat(labelOf(selfChoice.candidates, ownServer, networks)).isNull()
         assertThat(selfOrigins.badges).doesNotContainKey(fx.selfNamed)

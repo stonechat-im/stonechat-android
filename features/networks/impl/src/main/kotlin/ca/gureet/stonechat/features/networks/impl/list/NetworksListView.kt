@@ -43,7 +43,6 @@ import io.element.android.libraries.designsystem.components.dialogs.TextFieldDia
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -136,7 +135,11 @@ fun NetworksListView(
                     NetworkRowItem(
                         row = row,
                         onClick = {
-                            if (row.isManual) state.eventSink(NetworksListEvent.SelectRow(row)) else if (row.canConnect) onConnect(row.bridgeUrl, null)
+                            if (row.isManual) {
+                                state.eventSink(NetworksListEvent.SelectRow(row))
+                            } else if (row.canConnect) {
+                                onConnect(row.bridgeUrl, null)
+                            }
                         },
                         trailing = if (row.canConnect) {
                             {

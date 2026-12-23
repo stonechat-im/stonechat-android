@@ -25,6 +25,7 @@ private const val TAG = "StonechatOrigins"
 internal const val MANUAL_TAGS_FILE_NAME = "stonechat-origin-manual.json"
 internal const val MANUAL_TAGS_FILE_VERSION = 1
 internal const val MANUAL_TAGS_MAX = 2_000
+
 /**
  * Read cap of the file. [MANUAL_TAGS_MAX] tags at their largest (a 255-character room ID, a 512-character icon URL, a
  * 32-character name and network ID at 4 bytes a character, the keys and punctuation) are about 2.2 MiB, so a full file

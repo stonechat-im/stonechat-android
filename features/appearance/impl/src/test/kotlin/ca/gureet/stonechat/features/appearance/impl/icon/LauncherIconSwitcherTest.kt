@@ -93,7 +93,10 @@ class LauncherIconSwitcherTest {
     @Test
     fun `ensureMatches says nothing was set again when the change failed`() {
         // Neon audit M13-15.
-        val components = FakeLauncherComponents(enabled = mutableMapOf(LauncherIcon.Coral to true, LauncherIcon.Graphite to false), failOn = LauncherIcon.Graphite to true)
+        val components = FakeLauncherComponents(
+            enabled = mutableMapOf(LauncherIcon.Coral to true, LauncherIcon.Graphite to false),
+            failOn = LauncherIcon.Graphite to true,
+        )
         assertThat(LauncherIconSwitcher(components).ensureMatches(LauncherIcon.Graphite)).isFalse()
     }
 

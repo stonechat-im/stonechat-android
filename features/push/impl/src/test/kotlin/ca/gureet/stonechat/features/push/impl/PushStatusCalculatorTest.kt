@@ -70,7 +70,12 @@ class PushStatusCalculatorTest {
 
     @Test
     fun `no distributor installed is not set up`() {
-        assertThat(status(readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null), failure = RegistrationFailureKind.NoDistributors))
+        assertThat(
+            status(
+                readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null),
+                failure = RegistrationFailureKind.NoDistributors
+            )
+        )
             .isEqualTo(PushStatus.NotSetUp)
         assertThat(status(readings = readings(installed = emptyList(), stored = null, hasEndpoint = false, gateway = null)))
             .isEqualTo(PushStatus.NotSetUp)

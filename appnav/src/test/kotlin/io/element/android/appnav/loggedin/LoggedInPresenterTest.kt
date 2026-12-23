@@ -10,8 +10,8 @@
 
 package io.element.android.appnav.loggedin
 
-import ca.gureet.stonechat.features.push.test.FakePushStatusRecorder
 import app.cash.turbine.ReceiveTurbine
+import ca.gureet.stonechat.features.push.test.FakePushStatusRecorder
 import com.google.common.truth.Truth.assertThat
 import im.vector.app.features.analytics.plan.CryptoSessionStateChange
 import im.vector.app.features.analytics.plan.UserProperties

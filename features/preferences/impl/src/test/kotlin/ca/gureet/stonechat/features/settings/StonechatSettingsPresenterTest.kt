@@ -7,12 +7,12 @@
 
 package ca.gureet.stonechat.features.settings
 
-import ca.gureet.stonechat.features.push.api.PushStatus
-import ca.gureet.stonechat.features.push.test.FakePushStatusService
 import app.cash.turbine.TurbineTestContext
 import ca.gureet.stonechat.features.appearance.test.FakeLauncherIconSummary
 import ca.gureet.stonechat.features.networks.api.NetworksCount
 import ca.gureet.stonechat.features.networks.test.FakeNetworksSummary
+import ca.gureet.stonechat.features.push.api.PushStatus
+import ca.gureet.stonechat.features.push.test.FakePushStatusService
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore

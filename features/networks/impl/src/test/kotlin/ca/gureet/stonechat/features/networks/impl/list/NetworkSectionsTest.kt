@@ -9,8 +9,8 @@ package ca.gureet.stonechat.features.networks.impl.list
 
 import ca.gureet.stonechat.features.networks.api.BridgeReachability
 import ca.gureet.stonechat.features.networks.api.LoginState
-import ca.gureet.stonechat.features.networks.impl.registry.A_BRIDGE_URL
 import ca.gureet.stonechat.features.networks.impl.registry.ANOTHER_BRIDGE_URL
+import ca.gureet.stonechat.features.networks.impl.registry.A_BRIDGE_URL
 import ca.gureet.stonechat.features.networks.impl.registry.aLogin
 import ca.gureet.stonechat.features.networks.impl.registry.aWhoami
 import ca.gureet.stonechat.features.networks.impl.registry.toNetwork

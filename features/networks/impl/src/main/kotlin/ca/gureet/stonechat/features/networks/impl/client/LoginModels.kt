@@ -8,8 +8,8 @@
 package ca.gureet.stonechat.features.networks.impl.client
 
 import ca.gureet.stonechat.features.networks.api.LocalizedText
-import ca.gureet.stonechat.features.networks.api.NetworkLoginFlow
 import ca.gureet.stonechat.features.networks.api.NetworkLogin
+import ca.gureet.stonechat.features.networks.api.NetworkLoginFlow
 
 /**
  * Client capabilities Stonechat has, announced when a login starts. M15: the cookie login's web view accepts third-party

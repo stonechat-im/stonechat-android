@@ -86,7 +86,13 @@ class LoginFormTest {
     @Test
     fun `only small png, jpeg and webp attachments are shown`() {
         fun anAttachment(mime: String?, length: Int = 8) = LoginAttachment(
-            type = "m.image", fileName = "captcha.png", base64Content = "A".repeat(length), mimeType = mime, width = 10, height = 10, size = 6,
+            type = "m.image",
+            fileName = "captcha.png",
+            base64Content = "A".repeat(length),
+            mimeType = mime,
+            width = 10,
+            height = 10,
+            size = 6,
         )
         assertThat(anAttachment("image/png").toFormAttachment()).isNotNull()
         assertThat(anAttachment("image/jpeg").toFormAttachment()).isNotNull()
@@ -133,17 +139,26 @@ class LoginFormTest {
     fun `only the person's identifiers and choices are kept for a retry`() {
         val kept = InputFieldType.entries.filter { it.isKeptForRetry() }
         assertThat(kept).containsExactly(
-            InputFieldType.USERNAME, InputFieldType.PHONE_NUMBER, InputFieldType.EMAIL, InputFieldType.SELECT, InputFieldType.URL, InputFieldType.DOMAIN,
+            InputFieldType.USERNAME,
+            InputFieldType.PHONE_NUMBER,
+            InputFieldType.EMAIL,
+            InputFieldType.SELECT,
+            InputFieldType.URL,
+            InputFieldType.DOMAIN,
         )
     }
 
     @Test
     fun `errors map by code first, then by kind, then as in M4`() {
-        assertThat(BridgeError.ServerError(403, LoginErrorCodes.TOO_MANY_LOGINS, "Maximum number of logins exceeded (1)", LoginErrorKind.USER_ACCOUNT).toLoginFailure())
+        assertThat(
+            BridgeError.ServerError(403, LoginErrorCodes.TOO_MANY_LOGINS, "Maximum number of logins exceeded (1)", LoginErrorKind.USER_ACCOUNT).toLoginFailure()
+        )
             .isEqualTo(LoginFailure.TooManyLogins("Maximum number of logins exceeded (1)"))
         assertThat(BridgeError.ServerError(410, LoginErrorCodes.LOGIN_LOST, "lost", LoginErrorKind.INTERNAL).toLoginFailure()).isEqualTo(LoginFailure.LoginLost)
         assertThat(BridgeError.ServerError(410, LoginErrorCodes.LOGIN_ALREADY_FINISHED, "done").toLoginFailure()).isEqualTo(LoginFailure.AlreadyFinished)
-        assertThat(BridgeError.ServerError(410, LoginErrorCodes.LOGIN_TIMED_OUT, "late", LoginErrorKind.ABANDONED).toLoginFailure()).isEqualTo(LoginFailure.Expired)
+        assertThat(
+            BridgeError.ServerError(410, LoginErrorCodes.LOGIN_TIMED_OUT, "late", LoginErrorKind.ABANDONED).toLoginFailure()
+        ).isEqualTo(LoginFailure.Expired)
         assertThat(BridgeError.ServerError(500, "M_UNKNOWN", "boom").toLoginFailure()).isEqualTo(LoginFailure.Bridge("boom"))
         assertThat(BridgeError.BadStep("M_BAD_JSON", "bad", LoginErrorKind.USER_INPUT).toLoginFailure())
             .isEqualTo(LoginFailure.Bridge("bad", LoginErrorKind.USER_INPUT))
@@ -175,7 +190,9 @@ class LoginFormTest {
         assertThat(LoginProgress.Failed(LoginFailure.TooManyLogins("max")).toScreenStep(false))
             .isEqualTo(LoginScreenStep.Failed(LoginFailureReason.TOO_MANY_LOGINS, "max"))
         assertThat(LoginProgress.Failed(LoginFailure.AnswerLost).toScreenStep(false)).isEqualTo(LoginScreenStep.Failed(LoginFailureReason.ANSWER_LOST))
-        assertThat(LoginProgress.Failed(LoginFailure.AlreadyFinished).toScreenStep(false)).isEqualTo(LoginScreenStep.Failed(LoginFailureReason.ALREADY_FINISHED))
+        assertThat(
+            LoginProgress.Failed(LoginFailure.AlreadyFinished).toScreenStep(false)
+        ).isEqualTo(LoginScreenStep.Failed(LoginFailureReason.ALREADY_FINISHED))
     }
 
     @Test

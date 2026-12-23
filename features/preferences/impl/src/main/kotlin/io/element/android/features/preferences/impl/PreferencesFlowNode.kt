@@ -12,9 +12,9 @@ import android.os.Parcelable
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import ca.gureet.stonechat.features.appearance.api.AppearanceEntryPoint
+import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
 import ca.gureet.stonechat.features.privacy.api.PrivacyEntryPoint
 import ca.gureet.stonechat.features.push.api.PushEntryPoint
-import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin

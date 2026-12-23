@@ -111,7 +111,11 @@ fun PrivacyView(
             supportingContent = {
                 Text(
                     stringResource(
-                        if (state.isHideInRecentsForced) R.string.stonechat_privacy_hide_in_recents_forced else R.string.stonechat_privacy_hide_in_recents_subtitle
+                        if (state.isHideInRecentsForced) {
+                            R.string.stonechat_privacy_hide_in_recents_forced
+                        } else {
+                            R.string.stonechat_privacy_hide_in_recents_subtitle
+                        }
                     )
                 )
             },

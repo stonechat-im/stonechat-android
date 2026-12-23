@@ -49,7 +49,10 @@ class InboxRoomActionsTest {
     @Test
     fun `mark as read sends a private receipt when public receipts are off`() = runTest {
         val receipts = mutableListOf<ReceiptType>()
-        val room = FakeBaseRoom(markAsReadResult = { receipts += it; Result.success(Unit) })
+        val room = FakeBaseRoom(markAsReadResult = {
+            receipts += it
+            Result.success(Unit)
+        })
         val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, room) }
         createActions(client, publicReceipts = false).markAsRead(A_ROOM_ID)
         assertThat(receipts).containsExactly(ReceiptType.READ_PRIVATE)
@@ -67,7 +70,10 @@ class InboxRoomActionsTest {
     @Test
     fun `A01-9 - mark as read fails when the unread flag cannot be cleared, though the receipt went`() = runTest {
         val receipts = mutableListOf<ReceiptType>()
-        val base = FakeBaseRoom(markAsReadResult = { receipts += it; Result.success(Unit) })
+        val base = FakeBaseRoom(markAsReadResult = {
+            receipts += it
+            Result.success(Unit)
+        })
         val room = object : BaseRoom by base {
             override suspend fun setUnreadFlag(isUnread: Boolean): Result<Unit> = Result.failure(IllegalStateException("offline"))
         }
@@ -96,7 +102,10 @@ class InboxRoomActionsTest {
     @Test
     fun `favourite sets and clears the tag, and passes a failure on`() = runTest {
         val calls = mutableListOf<Boolean>()
-        val room = FakeBaseRoom(setIsFavoriteResult = { calls += it; if (it) Result.success(Unit) else Result.failure(IllegalStateException("x")) })
+        val room = FakeBaseRoom(setIsFavoriteResult = {
+            calls += it
+            if (it) Result.success(Unit) else Result.failure(IllegalStateException("x"))
+        })
         val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, room) }
         val actions = createActions(client)
         assertThat(actions.setFavourite(A_ROOM_ID, isFavourite = true).isSuccess).isTrue()

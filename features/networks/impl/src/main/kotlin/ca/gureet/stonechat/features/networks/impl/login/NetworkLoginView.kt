@@ -38,10 +38,10 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.gureet.stonechat.features.networks.impl.R
-import ca.gureet.stonechat.libraries.stonechatui.securewindow.SecureWindow
-import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
 import ca.gureet.stonechat.features.networks.impl.login.web.WebLoginScreen
 import ca.gureet.stonechat.features.networks.impl.login.web.WebLoginTestTags
+import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
+import ca.gureet.stonechat.libraries.stonechatui.securewindow.SecureWindow
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.button.BackButton

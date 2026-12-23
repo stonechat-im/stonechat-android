@@ -9,6 +9,8 @@ package ca.gureet.stonechat.features.networks.impl.client
 
 import ca.gureet.stonechat.features.networks.api.LocalizedText
 import ca.gureet.stonechat.features.networks.api.LoginState
+import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
+import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveryResult
 import ca.gureet.stonechat.features.networks.impl.http.deriveBridgeHttpClient
 import ca.gureet.stonechat.features.networks.impl.http.deriveWaitHttpClient
 import com.google.common.truth.Truth.assertThat
@@ -20,8 +22,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
-import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveryResult
 import okhttp3.Authenticator
 import okhttp3.CookieJar
 import okhttp3.EventListener
@@ -188,7 +188,10 @@ class ProvisioningClientTest {
         assertThat(step.instructions?.text).isEqualTo("Enter your details")
         assertThat(step.canCancel).isTrue()
         assertThat(step.fields.map { it.type }).containsExactly(
-            InputFieldType.USERNAME, InputFieldType.PASSWORD, InputFieldType.SELECT, InputFieldType.UNKNOWN,
+            InputFieldType.USERNAME,
+            InputFieldType.PASSWORD,
+            InputFieldType.SELECT,
+            InputFieldType.UNKNOWN,
         ).inOrder()
         assertThat(step.fields[0].placeholder?.text).isEqualTo("name")
         assertThat(step.fields[1].minLength).isEqualTo(4)

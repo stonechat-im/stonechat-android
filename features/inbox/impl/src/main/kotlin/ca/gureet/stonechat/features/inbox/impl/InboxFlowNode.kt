@@ -8,10 +8,6 @@
 package ca.gureet.stonechat.features.inbox.impl
 
 import android.os.Parcelable
-import ca.gureet.stonechat.features.inbox.impl.requests.RequestsNode
-import ca.gureet.stonechat.features.push.api.PushEntryPoint
-import ca.gureet.stonechat.features.networks.api.FirstRunPrompt
-import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,6 +19,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
+import ca.gureet.stonechat.features.inbox.impl.requests.RequestsNode
+import ca.gureet.stonechat.features.networks.api.FirstRunPrompt
+import ca.gureet.stonechat.features.networks.api.NetworksEntryPoint
+import ca.gureet.stonechat.features.push.api.PushEntryPoint
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.node.node

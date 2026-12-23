@@ -14,11 +14,11 @@ import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
 import ca.gureet.stonechat.features.networks.test.FakeRoomOrigins
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.eventformatter.test.FakeRoomLatestEventFormatter
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
-import io.element.android.libraries.androidutils.system.DateTimeObserver
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -67,7 +67,11 @@ class InboxSmallListsTest {
     fun `requests - the list asks for invites only, with a page size of 20`() = runTest {
         var pageSize = 0
         val roomList = FakeDynamicRoomList()
-        val dataSource = createRequests(FakeRoomListService(createRoomListLambda = { size -> pageSize = size; roomList }))
+        val roomListService = FakeRoomListService(createRoomListLambda = { size ->
+            pageSize = size
+            roomList
+        })
+        val dataSource = createRequests(roomListService)
         dataSource.launchIn(backgroundScope)
         runCurrent()
         assertThat(pageSize).isEqualTo(20)
@@ -205,7 +209,11 @@ class InboxSmallListsTest {
         val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
         val roomList = FakeDynamicRoomList(summaries = summaries)
         val origins = FakeRoomOrigins(badges = mapOf(roomId(3) to WHATSAPP))
-        val dataSource = createFavourites(FakeRoomListService(createRoomListLambda = { size -> pageSize = size; roomList }), roomOrigins = origins)
+        val roomListService = FakeRoomListService(createRoomListLambda = { size ->
+            pageSize = size
+            roomList
+        })
+        val dataSource = createFavourites(roomListService, roomOrigins = origins)
         dataSource.launchIn(backgroundScope)
         dataSource.rows.test {
             summaries.value = listOf(joined(1, isFavorite = false), invite(2)) + (3..12).map { joined(it, isFavorite = true) }

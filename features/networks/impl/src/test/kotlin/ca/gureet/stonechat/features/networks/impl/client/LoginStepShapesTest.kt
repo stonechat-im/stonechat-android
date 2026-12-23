@@ -47,14 +47,18 @@ class LoginStepShapesTest {
 
     @Test
     fun `a code step that can go back decodes`() {
-        val step = decode(userInput("""{"type": "2fa_code", "id": "code", "name": {"text": "Code"}}""", extra = """, "can_cancel": true""")) as LoginStep.UserInput
+        val step = decode(
+            userInput("""{"type": "2fa_code", "id": "code", "name": {"text": "Code"}}""", extra = """, "can_cancel": true""")
+        ) as LoginStep.UserInput
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.TWO_FACTOR_CODE)
         assertThat(step.canCancel).isTrue()
     }
 
     @Test
     fun `a two-step password step and a token step decode`() {
-        val password = decode(userInput("""{"type": "password", "id": "password", "name": {"text": "Password"}, "description": {"text": "Hint: x"}}""")) as LoginStep.UserInput
+        val password = decode(
+            userInput("""{"type": "password", "id": "password", "name": {"text": "Password"}, "description": {"text": "Hint: x"}}""")
+        ) as LoginStep.UserInput
         assertThat(password.fields.single().type).isEqualTo(InputFieldType.PASSWORD)
         assertThat(password.fields.single().description).isEqualTo(LocalizedText("Hint: x"))
         val token = decode(userInput("""{"type": "token", "id": "token", "name": "Token"}""")) as LoginStep.UserInput
@@ -104,7 +108,9 @@ class LoginStepShapesTest {
 
     @Test
     fun `null attachments and an unknown field type decode`() {
-        val step = decode(userInput("""{"type": "telepathy", "id": "mind", "name": {"text": "Think"}}""", extra = """, "attachments": null""")) as LoginStep.UserInput
+        val step = decode(
+            userInput("""{"type": "telepathy", "id": "mind", "name": {"text": "Think"}}""", extra = """, "attachments": null""")
+        ) as LoginStep.UserInput
         assertThat(step.attachments).isEmpty()
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.UNKNOWN)
         assertThat(step.fields.single().rawType).isEqualTo("telepathy")
@@ -149,7 +155,12 @@ class LoginStepShapesTest {
 
     @Test
     fun `the login error codes keep their code, for the screen to word them`() {
-        assertThat(error("""{"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)", "com.beeper.login_error_kind": "user_account"}""", 403))
+        assertThat(
+            error(
+                """{"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)", "com.beeper.login_error_kind": "user_account"}""",
+                403
+            )
+        )
             .isEqualTo(BridgeError.ServerError(403, LoginErrorCodes.TOO_MANY_LOGINS, "Maximum number of logins exceeded (1)", LoginErrorKind.USER_ACCOUNT))
         assertThat(error("""{"errcode": "FI.MAU.BRIDGE.LOGIN_LOST", "error": "lost"}""", 410))
             .isEqualTo(BridgeError.ServerError(410, LoginErrorCodes.LOGIN_LOST, "lost"))

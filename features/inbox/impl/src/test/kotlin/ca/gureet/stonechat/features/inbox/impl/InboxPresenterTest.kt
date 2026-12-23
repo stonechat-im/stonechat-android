@@ -7,8 +7,9 @@
 
 package ca.gureet.stonechat.features.inbox.impl
 
-import ca.gureet.stonechat.features.push.api.PushBanner
-import ca.gureet.stonechat.features.push.test.FakePushStatusService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import ca.gureet.stonechat.features.inbox.impl.actions.InboxRoomActions
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxDataSource
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxFavouritesDataSource
@@ -25,9 +26,8 @@ import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.test.FakeBridgeRegistry
 import ca.gureet.stonechat.features.networks.test.FakeNetworksSummary
 import ca.gureet.stonechat.features.networks.test.FakeRoomOrigins
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import ca.gureet.stonechat.features.push.api.PushBanner
+import ca.gureet.stonechat.features.push.test.FakePushStatusService
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.invite.test.InMemorySeenInvitesStore
@@ -62,10 +62,10 @@ import io.element.android.libraries.matrix.test.room.aRoomSummary
 import io.element.android.libraries.matrix.test.roomlist.FakeDynamicRoomList
 import io.element.android.libraries.matrix.test.roomlist.FakeRoomListService
 import io.element.android.libraries.matrix.test.sync.FakeSyncService
+import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.push.api.battery.BatteryOptimizationEvent
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.push.api.battery.aBatteryOptimizationState
-import io.element.android.libraries.preferences.test.InMemorySessionPreferencesStore
 import io.element.android.libraries.push.test.notifications.FakeNotificationCleaner
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.tests.testutils.WarmUpRule
@@ -492,7 +492,10 @@ class InboxPresenterTest {
     @Test
     fun `M8b - mark as unread and mute close the sheet and act on the room, the favourite switch leaves it open`() = runTest {
         val favouriteCalls = mutableListOf<Boolean>()
-        val room = FakeBaseRoom(setIsFavoriteResult = { favouriteCalls += it; Result.success(Unit) })
+        val room = FakeBaseRoom(setIsFavoriteResult = {
+            favouriteCalls += it
+            Result.success(Unit)
+        })
         val client = FakeMatrixClient().apply { givenGetRoomResult(A_ROOM_ID, room) }
         createPresenter(client).test {
             awaitItem().eventSink(InboxEvent.ShowRowMenu(A_ROOM_ID))

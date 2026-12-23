@@ -40,7 +40,17 @@ class NetworkLogoTest {
     @Test
     fun `every shipped logo can be reached`() {
         val reachable = listOf(
-            "bluesky", "discord", "googlechat", "gmessages", "imessage", "instagram", "facebook", "signal", "telegram", "whatsapp", "twitter",
+            "bluesky",
+            "discord",
+            "googlechat",
+            "gmessages",
+            "imessage",
+            "instagram",
+            "facebook",
+            "signal",
+            "telegram",
+            "whatsapp",
+            "twitter",
         ).map { NetworkLogo.of(it) }
         assertThat(reachable).containsExactlyElementsIn(NetworkLogo.entries)
     }
