@@ -15,6 +15,7 @@ import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.client.Whoami
 import ca.gureet.stonechat.features.networks.impl.login.FakeBridgeLoginApi
 import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
+import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -53,6 +54,11 @@ internal class FakeNetworksBackend(
     var whoamiResult: (String) -> BridgeResult<Whoami> = { BridgeResult.Failure(BridgeError.Unreachable) }
 
     override suspend fun whoami(bridgeUrl: String) = whoamiResult(bridgeUrl)
+
+    /** What the homeserver says about the bot's device keys. */
+    var deviceKeysResult: Boolean? = false
+
+    override suspend fun hasDeviceKeys(userId: UserId) = deviceKeysResult
 
     var requestRefreshCount = 0
         private set

@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.networks.impl.rig
 
+import ca.gureet.stonechat.features.networks.impl.botchat.HomeserverDeviceKeysReader
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.client.ProvisioningClient
 import ca.gureet.stonechat.features.networks.impl.discovery.BridgeDiscovery
@@ -44,7 +45,8 @@ import java.util.UUID
 /**
  * What "Message the bot" relies on, checked against the rig bridge: a direct chat the user starts with the bot becomes
  * the management room whoami reports, commands work there without the prefix, and a later chat does not replace it.
- * The rooms are made over the client-server API, standing in for the SDK. Without the rig's environment it skips itself.
+ * The rooms are made over the client-server API, standing in for the SDK, and so are not encrypted: the encrypted chat is
+ * the emulator smoke test's. Here the bot's device keys are read, which decide it. Without the rig's environment it skips itself.
  */
 class BotChatBridgeRigTest {
     private val env = System.getenv()
@@ -74,6 +76,11 @@ class BotChatBridgeRigTest {
             val before = whoami()
             val bot = before.botUserId!!
 
+            val keys = HomeserverDeviceKeysReader(homeserver, { token }, bridgeHttp, allowCleartext = true)
+            assertThat(keys.hasDeviceKeys(UserId(bot))).isTrue()
+            // A user who never published keys, standing in for the bot of a bridge without encryption.
+            assertThat(keys.hasDeviceKeys(user)).isFalse()
+
             val room = before.managementRoomId ?: startChat(bot).also { room ->
                 waitUntil("whoami names the new chat as the management room") { whoami().managementRoomId == room }
                 waitUntil("the bot says it marked the room") { botMessages(room, bot).any { "marked as your management room" in it } }
@@ -93,7 +100,7 @@ class BotChatBridgeRigTest {
         }
     }
 
-    /** A direct chat as the app makes it: not encrypted, the bot invited. */
+    /** A direct chat as the app makes it for a bot without keys: not encrypted, the bot invited. */
     private fun startChat(bot: String): String {
         val body = buildJsonObject {
             put("preset", "trusted_private_chat")

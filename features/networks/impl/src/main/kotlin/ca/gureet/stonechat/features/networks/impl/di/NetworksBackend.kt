@@ -13,6 +13,7 @@ import ca.gureet.stonechat.features.networks.api.RefreshResult
 import ca.gureet.stonechat.features.networks.impl.client.BridgeLoginApi
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.client.Whoami
+import io.element.android.libraries.matrix.api.core.UserId
 import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
 import kotlinx.coroutines.flow.StateFlow
 
@@ -32,6 +33,9 @@ internal interface NetworksBackend {
 
     /** What one bridge says about itself and the user now. The bridge must be [isListed]. */
     suspend fun whoami(bridgeUrl: String): BridgeResult<Whoami>
+
+    /** Whether a bridge's bot has published device keys. Null when the homeserver could not be asked. */
+    suspend fun hasDeviceKeys(userId: UserId): Boolean?
 
     /** Asks the session's loop for a refresh with retries, and returns at once. */
     fun requestRefresh()
@@ -57,6 +61,8 @@ internal class SessionNetworksBackend(
     override suspend fun refresh() = session.registry.refresh()
 
     override suspend fun whoami(bridgeUrl: String) = session.provisioningClient.whoami(bridgeUrl)
+
+    override suspend fun hasDeviceKeys(userId: UserId) = session.deviceKeys.hasDeviceKeys(userId)
 
     override fun requestRefresh() = starter.requestRefresh()
 

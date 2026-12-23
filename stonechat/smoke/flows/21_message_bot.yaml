@@ -4,8 +4,9 @@
 # Please see LICENSE files in the repository root for full details.
 
 # "Message the bot", as `smoker`: Settings, Networks, a Dummy account's sheet. The user has no management room yet, so
-# the app makes a chat with the bot; the bridge marks it as the management room and says so there. Back returns to
-# Networks, and asking again opens that same chat: a new one would be greeted without the word "marked".
+# the app makes a chat with the bot; the bridge marks it as the management room and says so there. The rig's bot has
+# device keys, so the chat is encrypted: no "Not encrypted" mark, and the bot answers a command typed in it, without the
+# prefix. Back returns to Networks, and asking again opens that same chat.
 appId: ca.gureet.stonechat.debug
 ---
 - tapOn:
@@ -44,6 +45,14 @@ appId: ca.gureet.stonechat.debug
 - extendedWaitUntil:
     visible: "(?s).*marked as your management room.*"
     timeout: 90000
+- assertNotVisible: "Not encrypted"
+- tapOn:
+    id: "text_editor"
+- inputText: "help"
+- tapOn: "Send message"
+- extendedWaitUntil:
+    visible: "(?s).*This is your management room.*"
+    timeout: 90000
 - takeScreenshot: build/maestro/211-BotChat
 # The first back may only close the keyboard.
 - repeat:
@@ -62,6 +71,16 @@ appId: ca.gureet.stonechat.debug
     visible: "Message the bot"
     timeout: 20000
 - tapOn: "Message the bot"
+# The chat opens at its newest message, the answer to "help".
 - extendedWaitUntil:
-    visible: "(?s).*marked as your management room.*"
+    visible: "(?s).*This is your management room.*"
     timeout: 90000
+# Leave on Networks, as the flows before this one do.
+- repeat:
+    times: 3
+    while:
+      notVisible: "Connected"
+    commands:
+      - back
+      - waitForAnimationToEnd:
+          timeout: 3000

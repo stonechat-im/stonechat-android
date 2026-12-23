@@ -16,7 +16,9 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
+import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -33,8 +35,13 @@ class BotChatOpenerTest {
     /** What the client knows about each room. A room not listed is unknown to it, and cannot be joined. */
     private val memberships = mutableMapOf<RoomId, CurrentUserMembership>()
 
+    /** For the rooms whose encryption a test cares about. */
+    private val roomInfo = mutableMapOf<RoomId, RoomInfo>()
+
     private val client = FakeMatrixClient().apply {
-        getRoomInfoLambda = { roomId -> Result.success(memberships[roomId]?.let { aRoomInfo(id = roomId, currentUserMembership = it) }) }
+        getRoomInfoLambda = { roomId ->
+            Result.success(roomInfo[roomId] ?: memberships[roomId]?.let { aRoomInfo(id = roomId, currentUserMembership = it) })
+        }
         joinRoomLambda = { roomId ->
             joins += roomId
             if (memberships[roomId] == CurrentUserMembership.INVITED) Result.success(null) else Result.failure(IllegalStateException("not invited"))
@@ -65,6 +72,57 @@ class BotChatOpenerTest {
         assertThat(joins).isEmpty()
         assertThat(created).isEmpty()
         assertThat(backend.refreshCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `a bot with device keys gets an encrypted chat`() = runTest {
+        val backend = backend().apply {
+            bridgeSays(null)
+            deviceKeysResult = true
+        }
+        assertThat(backend.open()).isEqualTo(CREATED)
+        assertThat(created).containsExactly(BOT to true)
+    }
+
+    @Test
+    fun `no chat is made when the homeserver cannot say whether the bot can read an encrypted one`() = runTest {
+        val backend = backend().apply {
+            bridgeSays(null)
+            deviceKeysResult = null
+        }
+        assertThat(backend.open()).isNull()
+        assertThat(created).isEmpty()
+    }
+
+    @Test
+    fun `an older unencrypted chat is encrypted when the bot can read it`() = runTest {
+        var enabled = 0
+        val room = FakeJoinedRoom(enableEncryptionResult = { Result.success(Unit).also { enabled++ } })
+        client.givenGetRoomResult(MANAGEMENT, room)
+        roomInfo[MANAGEMENT] = aRoomInfo(id = MANAGEMENT, isEncrypted = false)
+        val backend = backend().apply { bridgeSays(MANAGEMENT) }
+        // A bot without keys could not read it: left as it is.
+        assertThat(backend.open()).isEqualTo(MANAGEMENT)
+        assertThat(enabled).isEqualTo(0)
+        backend.deviceKeysResult = true
+        assertThat(backend.open()).isEqualTo(MANAGEMENT)
+        assertThat(enabled).isEqualTo(1)
+    }
+
+    @Test
+    fun `an encrypted chat is left alone, and a refused encryption still opens the chat`() = runTest {
+        var tries = 0
+        client.givenGetRoomResult(MANAGEMENT, FakeJoinedRoom(enableEncryptionResult = { Result.failure<Unit>(IllegalStateException("no")).also { tries++ } }))
+        val backend = backend().apply {
+            bridgeSays(MANAGEMENT)
+            deviceKeysResult = true
+        }
+        roomInfo[MANAGEMENT] = aRoomInfo(id = MANAGEMENT, isEncrypted = true)
+        assertThat(backend.open()).isEqualTo(MANAGEMENT)
+        assertThat(tries).isEqualTo(0)
+        roomInfo[MANAGEMENT] = aRoomInfo(id = MANAGEMENT, isEncrypted = false)
+        assertThat(backend.open()).isEqualTo(MANAGEMENT)
+        assertThat(tries).isEqualTo(1)
     }
 
     @Test

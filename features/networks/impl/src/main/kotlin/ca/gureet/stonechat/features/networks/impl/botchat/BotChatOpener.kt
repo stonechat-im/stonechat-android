@@ -30,6 +30,9 @@ internal fun interface BotChatOpener {
  * A bridge takes a command without its prefix in one chat only, the user's "management room", so that one is opened.
  * When the bridge says there is none, a new direct chat with the bot is made, and the bridge makes it the management
  * room. When the bridge does not answer, the chat known from before is opened.
+ *
+ * The chat is encrypted when the bot can read it: a new one is made encrypted, and an older one has encryption turned
+ * on. A bot without device keys gets an unencrypted chat, since it could not read any other.
  */
 internal class DefaultBotChatOpener(
     private val backend: NetworksBackend,
@@ -45,14 +48,14 @@ internal class DefaultBotChatOpener(
                 val managementRoomId = answer.value.managementRoomId?.toRoomIdOrNull()
                 when {
                     managementRoomId == null -> newChat(botUserId)
-                    enter(managementRoomId) -> managementRoomId
+                    enter(managementRoomId) -> encrypted(managementRoomId, botUserId)
                     // The bridge still counts a room the user can no longer enter: a new one would not replace it.
                     else -> existingOrNewChat(botUserId)
                 }
             }
             is BridgeResult.Failure -> {
                 val known = network.managementRoomId
-                if (known != null && enter(known)) known else existingOrNewChat(botUserId)
+                if (known != null && enter(known)) encrypted(known, botUserId) else existingOrNewChat(botUserId)
             }
         }
     }
@@ -68,12 +71,30 @@ internal class DefaultBotChatOpener(
             Timber.tag(TAG).w("could not look for the chat with a bridge bot")
             return null
         }
-        return existing ?: newChat(botUserId)
+        return if (existing != null) encrypted(existing, botUserId) else newChat(botUserId)
+    }
+
+    /**
+     * Turns encryption on in a chat that has none, when the bot can read it. It cannot be turned off again. Gives back
+     * [roomId]: a chat where this is not allowed, or fails, is opened as it is.
+     */
+    private suspend fun encrypted(roomId: RoomId, botUserId: UserId): RoomId {
+        if (matrixClient.getRoomInfo(roomId).getOrNull()?.isEncrypted != false) return roomId
+        if (backend.hasDeviceKeys(botUserId) != true) return roomId
+        matrixClient.getJoinedRoom(roomId)?.use { room ->
+            room.enableEncryption().onFailure { Timber.tag(TAG).w("could not encrypt the chat with a bridge bot") }
+        }
+        return roomId
     }
 
     private suspend fun newChat(botUserId: UserId): RoomId? {
-        // Not encrypted: a bridge without end-to-bridge encryption could not read an encrypted chat.
-        val roomId = matrixClient.createDM(botUserId, isEncrypted = false).getOrNull()
+        // Guessing wrong would leave the chat unencrypted, or unreadable to the bot: without an answer, no chat is made.
+        val encrypt = backend.hasDeviceKeys(botUserId)
+        if (encrypt == null) {
+            Timber.tag(TAG).w("could not tell whether a bridge bot can read an encrypted chat")
+            return null
+        }
+        val roomId = matrixClient.createDM(botUserId, isEncrypted = encrypt).getOrNull()
         if (roomId == null) {
             Timber.tag(TAG).w("could not start a chat with a bridge bot")
         } else {
