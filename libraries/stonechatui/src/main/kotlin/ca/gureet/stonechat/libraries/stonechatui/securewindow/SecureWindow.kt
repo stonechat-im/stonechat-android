@@ -65,7 +65,7 @@ interface FlagWindow {
 
 fun Window.asFlagWindow(): FlagWindow = object : FlagWindow {
     override val key: Any = this@asFlagWindow
-    override val isSecure: Boolean get() = (attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+    override val isSecure: Boolean get() = attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
     override fun applySecure(secure: Boolean) {
         if (secure) addFlags(WindowManager.LayoutParams.FLAG_SECURE) else clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }

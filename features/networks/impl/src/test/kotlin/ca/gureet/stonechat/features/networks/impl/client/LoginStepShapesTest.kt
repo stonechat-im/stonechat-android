@@ -31,7 +31,7 @@ class LoginStepShapesTest {
             userInput(
                 """{"type": "phone_number", "id": "phone_number", "name": {"text": "Phone number"},
                    "description": {"text": "Include the country code"}, "placeholder": {"text": "+44 7700 900123"},
-                   "autofill_domain": "telegram.org", "pattern": "^\\+[0-9]+$", "min_length": 8, "max_length": 16}"""
+                   "autofill_domain": "telegram.org", "pattern": "^\\+[0-9]+$", "min_length": 8, "max_length": 16}""".trimIndent()
             )
         ) as LoginStep.UserInput
         val field = step.fields.single()
@@ -71,7 +71,7 @@ class LoginStepShapesTest {
         val step = decode(
             userInput(
                 """{"type": "select", "id": "method", "name": {"text": "Method"},
-                   "options": ["sms", {"value": "call", "label": {"text": "Phone call"}}, {"value": "app"}]}"""
+                   "options": ["sms", {"value": "call", "label": {"text": "Phone call"}}, {"value": "app"}]}""".trimIndent()
             )
         ) as LoginStep.UserInput
         assertThat(step.fields.single().options).containsExactly(
@@ -91,7 +91,7 @@ class LoginStepShapesTest {
                      "info": {"mimetype": "image/png", "w": 96, "h": 32, "size": 12}},
                     {"type": "m.file", "filename": "empty.bin"},
                     null
-                ]""",
+                ]""".trimIndent(),
             )
         ) as LoginStep.UserInput
         assertThat(step.fields.single().type).isEqualTo(InputFieldType.CAPTCHA_CODE)
@@ -157,8 +157,11 @@ class LoginStepShapesTest {
     fun `the login error codes keep their code, for the screen to word them`() {
         assertThat(
             error(
-                """{"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)", "com.beeper.login_error_kind": "user_account"}""",
-                403
+                """
+                    {"errcode": "FI.MAU.BRIDGE.TOO_MANY_LOGINS", "error": "Maximum number of logins exceeded (1)",
+                     "com.beeper.login_error_kind": "user_account"}
+                """.trimIndent(),
+                403,
             )
         )
             .isEqualTo(BridgeError.ServerError(403, LoginErrorCodes.TOO_MANY_LOGINS, "Maximum number of logins exceeded (1)", LoginErrorKind.USER_ACCOUNT))

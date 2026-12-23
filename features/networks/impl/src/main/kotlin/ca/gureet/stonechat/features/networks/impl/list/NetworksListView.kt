@@ -56,14 +56,6 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 
-/** Test tags used by the smoke flows. */
-object NetworksListTestTags {
-    const val ADD_BRIDGE = "stonechat-networks-add-bridge"
-    const val SECTION_CONNECTED = "stonechat-networks-connected"
-    const val SECTION_ATTENTION = "stonechat-networks-attention"
-    const val SECTION_AVAILABLE = "stonechat-networks-available"
-}
-
 @Composable
 fun NetworksListView(
     state: NetworksListState,

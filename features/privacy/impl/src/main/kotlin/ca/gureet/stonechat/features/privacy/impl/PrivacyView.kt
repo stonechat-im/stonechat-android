@@ -33,16 +33,6 @@ import io.element.android.libraries.designsystem.theme.components.ListItem
 import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.collections.immutable.toImmutableList
 
-/** Test tags of the Privacy and security screen, seen by UI Automator and Maestro as resource IDs. */
-object StonechatPrivacyTestTag {
-    const val VERIFICATION = "stonechat-privacy-verification"
-    const val APP_LOCK = "stonechat-privacy-app-lock"
-    const val AUTO_LOCK = "stonechat-privacy-auto-lock"
-    const val HIDE_IN_RECENTS = "stonechat-privacy-hide-in-recents"
-    const val BLOCKED_USERS = "stonechat-privacy-blocked-users"
-    const val MANAGE_ACCOUNT = "stonechat-privacy-manage-account"
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
     testTag = tag

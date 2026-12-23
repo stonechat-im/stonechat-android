@@ -58,21 +58,6 @@ import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
 
-/** Test tags of the Settings root, seen by UI Automator and Maestro as resource IDs. */
-object StonechatSettingsTestTag {
-    const val NETWORKS = "stonechat-settings-networks"
-    const val NOTIFICATIONS = "stonechat-settings-notifications"
-
-    /** M13a's tag, kept so its smoke flows still find the row. */
-    const val APPEARANCE = "stonechat-settings-appearance"
-    const val MEDIA = "stonechat-settings-media"
-    const val PRIVACY = "stonechat-settings-privacy"
-    const val ABOUT = "stonechat-settings-about"
-    const val DEVELOPER = "stonechat-settings-developer"
-    const val SIGN_OUT = "stonechat-settings-sign-out"
-    const val VERSION = "stonechat-settings-version"
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
     testTag = tag

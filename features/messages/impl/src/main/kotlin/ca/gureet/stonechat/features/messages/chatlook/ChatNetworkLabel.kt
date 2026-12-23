@@ -42,25 +42,28 @@ internal fun cleanNetworkName(raw: String?): String {
         index += Character.charCount(codePoint)
         if (Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)) {
             pendingSpace = out.isNotEmpty()
-            continue
+        } else if (!isDropped(codePoint)) {
+            if (pendingSpace) {
+                out.append(' ')
+                count++
+                pendingSpace = false
+            }
+            if (count < NETWORK_NAME_MAX_LENGTH) {
+                out.appendCodePoint(codePoint)
+                count++
+            }
         }
-        when (Character.getType(codePoint)) {
-            Character.CONTROL.toInt(),
-            Character.FORMAT.toInt(),
-            Character.PRIVATE_USE.toInt(),
-            Character.SURROGATE.toInt(),
-            Character.UNASSIGNED.toInt() -> continue
-        }
-        if (pendingSpace) {
-            out.append(' ')
-            count++
-            pendingSpace = false
-            if (count >= NETWORK_NAME_MAX_LENGTH) break
-        }
-        out.appendCodePoint(codePoint)
-        count++
     }
     return out.toString()
+}
+
+private fun isDropped(codePoint: Int): Boolean = when (Character.getType(codePoint)) {
+    Character.CONTROL.toInt(),
+    Character.FORMAT.toInt(),
+    Character.PRIVATE_USE.toInt(),
+    Character.SURROGATE.toInt(),
+    Character.UNASSIGNED.toInt() -> true
+    else -> false
 }
 
 /** The label for a chat, or null for a chat outside every network (Element's look stays). */

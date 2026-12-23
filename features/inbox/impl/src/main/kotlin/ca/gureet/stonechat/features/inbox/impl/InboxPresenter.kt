@@ -258,7 +258,7 @@ class InboxPresenter(
             }
         }
         val content = when {
-            selection.isAll && requests == null && (noRoomsOnServer || (maybeNoChats && noChatsConfirmed)) -> InboxContent.Empty
+            selection.isAll && requests == null && (noRoomsOnServer || maybeNoChats && noChatsConfirmed) -> InboxContent.Empty
             loadingState == RoomList.LoadingState.NotLoaded -> InboxContent.Loading
             else -> rows?.let { InboxContent.Rows(it) } ?: InboxContent.Loading
         }

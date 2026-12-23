@@ -118,4 +118,4 @@ class PushSetupPresenter(
  * settings, or who has been asked before and gets no rationale any more, can only be helped in the system settings.
  */
 internal fun PermissionsState.needsSystemSettings(): Boolean =
-    !permissionGranted && (permissionAlreadyDenied || (permissionAlreadyAsked && !shouldShowRationale))
+    !permissionGranted && (permissionAlreadyDenied || permissionAlreadyAsked && !shouldShowRationale)

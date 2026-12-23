@@ -40,6 +40,6 @@ object InboxListIndexes {
         val rowIndexes = visibleItemIndexes.filter { it >= headerItemCount && it - headerItemCount < rowCount }
         val first = rowIndexes.minOrNull() ?: return IntRange.EMPTY
         val last = rowIndexes.max()
-        return (first - headerItemCount)..(last - headerItemCount)
+        return IntRange(first - headerItemCount, last - headerItemCount)
     }
 }

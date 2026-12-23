@@ -476,12 +476,11 @@ internal class DefaultBridgeRegistry(
         // A hostile space under a trusted one can list any number of rooms: the pass looks at a bounded number.
         var overCap = 0
         fun addCandidate(room: RoomId, bots: Collection<UserId>) {
-            val known = candidates[room]
-            if (known == null && candidates.size >= MAX_MEMBERSHIP_CANDIDATES) {
+            if (room !in candidates && candidates.size >= MAX_MEMBERSHIP_CANDIDATES) {
                 overCap++
                 return
             }
-            (known ?: mutableSetOf<UserId>().also { candidates[room] = it }) += bots
+            candidates.getOrPut(room) { mutableSetOf() } += bots
         }
         for (space in joinedSpaces) {
             val bots = botsOfSpace[space].orEmpty().filterNotNull()
@@ -493,9 +492,8 @@ internal class DefaultBridgeRegistry(
         // M7: the rooms of joined nested spaces the network's bot created (a WhatsApp community, a Discord server or
         // category), with the same rules: only rooms the SDK listed in this run, only on the bot's own invite.
         val botOfNetwork = networks.filter { it.botUserId != null }.associate { it.networkId to it.botUserId!! }
-        for ((nestedSpace, networkId) in nested.spaces) {
+        for ((nestedSpace, networkId) in nested.spaces.filterKeys { it in joinedRooms }) {
             val bot = botOfNetwork[networkId] ?: continue
-            if (nestedSpace !in joinedRooms) continue
             for (room in live[nestedSpace].orEmpty()) {
                 if (room in spaces || room == nestedSpace) continue
                 if (room in joinedRooms) joinedChats += room else addCandidate(room, listOf(bot))
@@ -646,6 +644,7 @@ internal class DefaultBridgeRegistry(
      * list keeps M3's badge unless its creators show someone else made it. The walk stops at [MAX_NESTED_SPACE_DEPTH]
      * and after [MAX_NESTED_WALK_ROOMS] rooms, and never visits a room twice.
      */
+    @Suppress("LoopWithTooManyJumpStatements")
     private suspend fun computeNested(networks: List<Network>, rooms: Map<RoomId, List<RoomId>>): NestedIndex {
         val nestedSpaces = HashMap<RoomId, String>()
         val notBadgedByNetwork = HashMap<String, MutableSet<RoomId>>()

@@ -216,8 +216,8 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
                     }
                 }
                 if (repeatsMoreThanOnce != null) {
-                    val group = closedGroup
-                    if (repeatsMoreThanOnce && group != null && (group.repeats || group.alternates)) return true
+                    val isRiskyGroup = closedGroup?.let { it.repeats || it.alternates } == true
+                    if (repeatsMoreThanOnce && isRiskyGroup) return true
                     // Even `?` inside a repeated group is trouble (`(a?)+`), so any quantifier marks its group.
                     stack.last().repeats = true
                     closedGroup = null
@@ -371,7 +371,7 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
         private val FLAG_GROUP = Regex("""\(\?([a-zA-Z-]+)[:)]""")
 
         /** Go's syntax in Java's, or null when the pattern cannot be carried over safely. See the class comment. */
-        @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth", "ReturnCount")
+        @Suppress("CyclomaticComplexMethod", "LongMethod", "NestedBlockDepth", "ReturnCount", "LoopWithTooManyJumpStatements")
         fun translate(goPattern: String): String? {
             val flagGroups = FLAG_GROUP.findAll(withoutLiterals(goPattern)).map { it.groupValues[1] }.toList()
             if (flagGroups.any { 'U' in it }) return null

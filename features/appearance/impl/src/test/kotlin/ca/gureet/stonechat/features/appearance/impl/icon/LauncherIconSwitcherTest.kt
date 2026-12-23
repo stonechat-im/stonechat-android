@@ -20,7 +20,7 @@ class FakeLauncherComponents(
     override fun isEnabled(icon: LauncherIcon): Boolean = enabled[icon] == true
 
     override fun setEnabled(icon: LauncherIcon, enabled: Boolean) {
-        if (failOn == (icon to enabled)) error("Simulated package manager failure")
+        if (failOn == icon to enabled) error("Simulated package manager failure")
         changes += icon to enabled
         this.enabled[icon] = enabled
     }

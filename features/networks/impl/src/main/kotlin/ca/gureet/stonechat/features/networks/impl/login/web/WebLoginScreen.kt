@@ -58,7 +58,7 @@ private fun WebLoginStepScreen(
     onFinish: (CollectedValues) -> Unit,
     onLeave: () -> Unit,
     onTryAgain: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val page = step.page
     val inPreview = LocalInspectionMode.current
@@ -78,13 +78,11 @@ private fun WebLoginStepScreen(
 
     // M15 audit (Neon 9): the "Stop signing in?" dialog says nothing is sent, so nothing is sent while it is open.
     var stopDialogOpen by remember { mutableStateOf(false) }
-    val latestStopDialogOpen by rememberUpdatedState(stopDialogOpen)
 
     // Decision 11: hidden mode gives up after a minute without values.
     var hiddenTimedOut by remember { mutableStateOf(false) }
     // M15 audit (Neon 11): a hidden page that could not load has given up at once, not after the minute.
-    val hiddenGaveUp = hiddenTimedOut || (page.hidden && controller?.loadFailed == true)
-    val latestHiddenGaveUp by rememberUpdatedState(hiddenGaveUp)
+    val hiddenGaveUp = hiddenTimedOut || page.hidden && controller?.loadFailed == true
     if (page.hidden && controller != null) {
         LaunchedEffect(Unit) {
             delay(HIDDEN_TIMEOUT_MS)
@@ -95,13 +93,15 @@ private fun WebLoginStepScreen(
     // Decision 8: submit by itself once the values are ready and have been still for a moment, after one more read. A
     // change in between restarts the wait (the effect is keyed on the version). M15 audit (Neon 9, 11): not while the stop
     // dialog is open, and not once hidden mode has timed out (the person was told it failed).
-    LaunchedEffect(version, collected.readyForAutoSubmit, submitting, stopDialogOpen, hiddenGaveUp) {
-        if (controller == null || submitting || stopDialogOpen || hiddenGaveUp || !collected.readyForAutoSubmit) return@LaunchedEffect
+    val mustNotSubmit = submitting || stopDialogOpen || hiddenGaveUp
+    val latestMustNotSubmit by rememberUpdatedState(mustNotSubmit)
+    LaunchedEffect(version, collected.readyForAutoSubmit, mustNotSubmit) {
+        if (controller == null || mustNotSubmit || !collected.readyForAutoSubmit) return@LaunchedEffect
         delay(AUTO_SUBMIT_SETTLE_MS)
         controller.collectNow()
         delay(AUTO_SUBMIT_LAST_READ_MS)
         val state = collector.state
-        if (collector.version == version && state.readyForAutoSubmit && !latestSubmitting && !latestStopDialogOpen && !latestHiddenGaveUp) {
+        if (collector.version == version && state.readyForAutoSubmit && !latestMustNotSubmit) {
             latestOnFinish(state.values)
         }
     }

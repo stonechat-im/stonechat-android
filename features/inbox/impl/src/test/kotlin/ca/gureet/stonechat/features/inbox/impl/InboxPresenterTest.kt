@@ -754,7 +754,7 @@ private class RecordingLeaveRoomState(private val events: MutableList<LeaveRoomE
 }
 
 private fun RoomListFilter.hasIdentifiers(): Boolean =
-    this is RoomListFilter.Identifiers || (this is RoomListFilter.All && filters.any { it is RoomListFilter.Identifiers })
+    this is RoomListFilter.Identifiers || this is RoomListFilter.All && filters.any { it is RoomListFilter.Identifiers }
 
 private val WHATSAPP = NetworkBadge(networkId = "whatsapp", name = "WhatsApp", iconMxcUrl = null)
 private val TELEGRAM = NetworkBadge(networkId = "telegram", name = "Telegram", iconMxcUrl = null)

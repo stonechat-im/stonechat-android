@@ -53,13 +53,6 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.collections.immutable.toImmutableList
 import ca.gureet.stonechat.appicon.R as AppIconR
 
-/** Test tags of the Appearance screen, seen by UI Automator and Maestro as resource IDs. */
-object StonechatAppearanceTestTag {
-    const val THEME = "stonechat-appearance-theme"
-    const val ICON_CORAL = "stonechat-appearance-icon-coral"
-    const val ICON_GRAPHITE = "stonechat-appearance-icon-graphite"
-}
-
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
     testTag = tag

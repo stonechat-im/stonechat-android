@@ -324,10 +324,8 @@ class BridgeRigTest {
                 assertThat(result.discovery).isEqualTo(DiscoveryOutcome.FOUND)
                 // M7: with the fixtures, also wait until the nested spaces and their chats are joined.
                 val nestedJoined = fixtures?.treeRooms.orEmpty().all { gateway.membership(it) == RoomMembership.JOINED }
-                if (!result.needsAnotherRefresh && gateway.membership(space) == RoomMembership.JOINED &&
-                    registry.roomsOf(whoami.networkId!!).isNotEmpty() && nestedJoined) {
-                    break
-                }
+                val spaceJoined = gateway.membership(space) == RoomMembership.JOINED && registry.roomsOf(whoami.networkId!!).isNotEmpty()
+                if (!result.needsAnotherRefresh && spaceJoined && nestedJoined) break
                 delay(2_000)
             }
             gateway.poll()
@@ -386,7 +384,7 @@ class BridgeRigTest {
         report(
             "nested: ${nestedChats.count { it in rooms }} of ${nestedChats.size} chats badged by the walk, " +
                 "${nestedChats.count { origins.badges[it]?.networkId == networkId }} by bridge info, " +
-                "joined ${(fx.treeRooms).count { gateway.membership(it) == RoomMembership.JOINED }} of ${fx.treeRooms.size} tree rooms; " +
+                "joined ${fx.treeRooms.count { gateway.membership(it) == RoomMembership.JOINED }} of ${fx.treeRooms.size} tree rooms; " +
                 "outsider space ${gateway.membership(fx.outsiderSpace)}, its chat badged ${registry.networkFor(fx.outsiderChat) != null}"
         )
         fx.treeRooms.forEach { assertThat(gateway.membership(it)).isEqualTo(RoomMembership.JOINED) }

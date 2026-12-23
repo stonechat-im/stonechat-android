@@ -42,6 +42,9 @@ import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * M14: "Set up notifications". There is no mockup; it keeps to the look of the Networks login screens: Element's preference
@@ -94,7 +97,7 @@ fun PushSetupView(
                     StepAction(choice.name, "${StonechatPushTestTag.CHOOSE}-${choice.packageName}") {
                         state.eventSink(PushSetupEvent.ChooseDistributor(choice.packageName))
                     }
-                },
+                }.toImmutableList(),
             )
         } else {
             StepRow(
@@ -200,7 +203,7 @@ private fun StepRow(
     actionInProgress: Boolean = false,
     result: String? = null,
     note: String? = null,
-    extraActions: List<StepAction> = emptyList(),
+    extraActions: ImmutableList<StepAction> = persistentListOf(),
 ) {
     Row(
         modifier = Modifier

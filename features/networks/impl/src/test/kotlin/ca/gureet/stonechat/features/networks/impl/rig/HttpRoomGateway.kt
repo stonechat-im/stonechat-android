@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.networks.impl.registry.BridgeRoomGateway
 import ca.gureet.stonechat.features.networks.impl.registry.JoinOutcome
 import ca.gureet.stonechat.features.networks.impl.registry.RoomMembership
 import ca.gureet.stonechat.features.networks.impl.registry.SpaceRooms
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,13 +153,16 @@ internal class HttpRoomGateway(
     override suspend fun join(roomId: RoomId): JoinOutcome {
         joinCalls += roomId
         val url = "$homeserver/_matrix/client/v3/join/".toHttpUrl().newBuilder().addPathSegment(roomId.value).build()
-        val request = Request.Builder().url(url).header("Authorization", "Bearer $token")
-            .post("{}".toRequestBody("application/json".toMediaType())).build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .post("{}".toRequestBody("application/json".toMediaType()))
+            .build()
         val answer = http.newCall(request).awaitAnswer()
         return when {
             answer.code in 200..299 -> JoinOutcome.Joined
             answer.code == 429 -> JoinOutcome.RateLimited(
-                runCatching { Json.parseToJsonElement(answer.body).jsonObject["retry_after_ms"]?.jsonPrimitive?.longOrNull }.getOrNull()
+                tryOrNull { Json.parseToJsonElement(answer.body).jsonObject["retry_after_ms"]?.jsonPrimitive?.longOrNull }
             )
             else -> JoinOutcome.Failed
         }

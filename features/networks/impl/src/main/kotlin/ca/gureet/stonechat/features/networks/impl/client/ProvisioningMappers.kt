@@ -13,6 +13,7 @@ import ca.gureet.stonechat.features.networks.api.NetworkLogin
 import ca.gureet.stonechat.features.networks.api.NetworkLoginFlow
 import ca.gureet.stonechat.features.networks.api.RemoteProfile
 import ca.gureet.stonechat.features.networks.impl.origin.cleanBridgeText
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -219,7 +220,7 @@ private fun InitialCookieDto.toInitialCookie(): InitialCookie? {
  * debug builds, so the format is checked here too, in every build.
  */
 internal fun String.toRoomIdOrNull(): RoomId? =
-    takeIf { MatrixPatterns.isRoomId(it) }?.let { runCatching { RoomId(it) }.getOrNull() }
+    takeIf { MatrixPatterns.isRoomId(it) }?.let { tryOrNull { RoomId(it) } }
 
 internal fun String.toUserIdOrNull(): UserId? =
-    takeIf { MatrixPatterns.isUserId(it) }?.let { runCatching { UserId(it) }.getOrNull() }
+    takeIf { MatrixPatterns.isUserId(it) }?.let { tryOrNull { UserId(it) } }

@@ -91,7 +91,7 @@ class ManualTagStoreTest {
               {"room":"!room3:example.org","network":"‮"},
               {"room":"!room4:example.org","network":"whats‮app","name":" ","icon":"https://example.org/x"},
               {"room":"!room5:example.org","none":true}
-            ]}"""
+            ]}""".trimIndent()
         )
         val tags = aStore().apply { load() }.tags.value
         // No network and no "none", or a network that cleans to nothing: dropped. A name that cleans to nothing: none.

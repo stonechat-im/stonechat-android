@@ -171,14 +171,12 @@ class PushStatusSession(
                 val wasRemoved = PushStatusCalculator.distributorRemoved(readings.value)
                 val newReadings = read()
                 val removed = PushStatusCalculator.distributorRemoved(newReadings)
-                val waitingForADistributor = lastFailure.value == RegistrationFailureKind.NoDistributors ||
-                    lastFailure.value == RegistrationFailureKind.DistributorChoiceNeeded
-                val distributorCameBack = wasRemoved && !removed
-                if ((waitingForADistributor || distributorCameBack) &&
-                    newReadings.installedDistributors.isNotEmpty() &&
-                    newReadings.distributorChoices.isEmpty() &&
-                    matrixClient.sessionVerificationService.sessionVerifiedStatus.value == SessionVerifiedStatus.Verified
-                ) {
+                val lackedADistributor = lastFailure.value == RegistrationFailureKind.NoDistributors ||
+                    lastFailure.value == RegistrationFailureKind.DistributorChoiceNeeded ||
+                    wasRemoved && !removed
+                val hasOneNow = newReadings.installedDistributors.isNotEmpty() && newReadings.distributorChoices.isEmpty()
+                val isVerified = matrixClient.sessionVerificationService.sessionVerifiedStatus.value == SessionVerifiedStatus.Verified
+                if (lackedADistributor && hasOneNow && isVerified) {
                     checkAgain()
                 } else if (removed && newReadings.hasEndpoint) {
                     unsetPusherOfRemovedDistributor()

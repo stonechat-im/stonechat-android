@@ -302,7 +302,8 @@ class ProvisioningClientTest {
         answer(200, BridgeFixtures.STEP_COOKIES_LOCAL_STORAGE)
         val storage = (client.startLogin(bridgeUrl, "localstorage") as BridgeResult.Success).value as LoginStep.Cookies
         assertThat(storage.fields.map { it.id to it.sources.single().type })
-            .containsExactly("username" to CookieSourceType.LOCAL_STORAGE, "password" to CookieSourceType.LOCAL_STORAGE).inOrder()
+            .containsExactly("username" to CookieSourceType.LOCAL_STORAGE, "password" to CookieSourceType.LOCAL_STORAGE)
+            .inOrder()
         assertThat(storage.initialCookies).isEmpty()
         assertThat(storage.jsRequired).isFalse()
 
@@ -740,7 +741,7 @@ class ProvisioningClientTest {
               {"id": "a", "name": {"text": "A"}, "required_client_capabilities": ["webview_third_party_cookies"]},
               {"id": "b", "name": {"text": "B"}, "required_client_capabilities": ["some_future_capability"]},
               {"id": "c", "name": {"text": "C"}}
-            ]}""",
+            ]}""".trimIndent(),
         )
         val flows = (client.loginFlows(bridgeUrl) as BridgeResult.Success).value
         assertThat(flows.map { it.id to it.isSupported }).containsExactly("a" to true, "b" to false, "c" to true).inOrder()

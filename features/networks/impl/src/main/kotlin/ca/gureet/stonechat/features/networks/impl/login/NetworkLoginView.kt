@@ -57,22 +57,6 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.qrcode.QrCodeImage
 
-/** Test tags used by the smoke flows. */
-object NetworkLoginTestTags {
-    const val QR_CODE = "stonechat-login-qr"
-    const val CODE = "stonechat-login-code"
-    const val CONNECTED = "stonechat-login-connected"
-
-    // M12.
-    const val FORM = "stonechat-login-form"
-    const val SUBMIT = "stonechat-login-submit"
-    const val BACK = "stonechat-login-back"
-    const val FAILED = "stonechat-login-failed"
-    const val TRY_AGAIN = "stonechat-login-try-again"
-
-    fun field(id: String) = "stonechat-login-field-$id"
-}
-
 @Composable
 fun NetworkLoginView(
     state: NetworkLoginState,
@@ -230,7 +214,7 @@ fun NetworkLoginView(
 }
 
 @Composable
-private fun ChooseFlow(state: NetworkLoginState) {
+private fun ColumnScope.ChooseFlow(state: NetworkLoginState) {
     Text(
         text = stringResource(R.string.screen_stonechat_login_choose_flow),
         style = ElementTheme.typography.fontBodyMdRegular,
@@ -249,7 +233,7 @@ private fun ChooseFlow(state: NetworkLoginState) {
 }
 
 @Composable
-private fun ShowQrCode(state: NetworkLoginState, step: LoginScreenStep.ShowQrCode) {
+private fun ColumnScope.ShowQrCode(state: NetworkLoginState, step: LoginScreenStep.ShowQrCode) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -282,7 +266,7 @@ private fun ShowQrCode(state: NetworkLoginState, step: LoginScreenStep.ShowQrCod
 }
 
 @Composable
-private fun ShowCode(state: NetworkLoginState, step: LoginScreenStep.ShowCode) {
+private fun ColumnScope.ShowCode(state: NetworkLoginState, step: LoginScreenStep.ShowCode) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -308,7 +292,7 @@ private fun ShowCode(state: NetworkLoginState, step: LoginScreenStep.ShowCode) {
 }
 
 @Composable
-private fun WaitingOnly(state: NetworkLoginState, instructions: String?) {
+private fun ColumnScope.WaitingOnly(state: NetworkLoginState, instructions: String?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -367,7 +351,7 @@ private fun AnotherWay(state: NetworkLoginState) {
 }
 
 @Composable
-private fun WhereDataGoes(networkName: String) {
+private fun ColumnScope.WhereDataGoes(networkName: String) {
     Footnote(
         if (networkName.isEmpty()) {
             stringResource(R.string.screen_stonechat_login_where_data_goes_generic)

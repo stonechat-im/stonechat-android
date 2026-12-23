@@ -40,10 +40,9 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
  * line. Element's sign-in goes on from here (server, then password), so this screen only starts it. Every action is a
  * callback the sign-in screen supplies: this module knows nothing of Element's login code.
  *
- * @param loginView Element's login dialogs and effects. They draw nothing of their own here but must stay composed.
- * @param onSignInWithQrCode the QR button is drawn only when this is set.
- * @param onCreateAccount the create-account button is drawn only when this is set.
- * @param versionLine the small line under the open source line: the version, or "Report a problem".
+ * [versionLine] is the small line under the open source line: the version, or "Report a problem". [loginView] holds
+ * Element's login dialogs and effects: they draw nothing of their own here but must stay composed. The QR button is drawn
+ * only when [onSignInWithQrCode] is set, the create-account button only when [onCreateAccount] is.
  */
 @Composable
 fun StonechatWelcomeView(
