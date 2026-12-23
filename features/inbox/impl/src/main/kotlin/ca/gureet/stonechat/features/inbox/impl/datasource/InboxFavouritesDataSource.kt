@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.inbox.impl.datasource
 
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRowKind
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
@@ -25,8 +26,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 
-/** The grid holds two rows of four (brief decision 6). */
-internal const val FAVOURITES_MAX = 8
+/** The most the grid can be set to show. The presenter cuts the list to the user's number. */
+internal const val FAVOURITES_MAX = FavouritesDisplay.MAX_COUNT
 
 /**
  * M8a: the favourites grid's list: joined favourites in the SDK's order (most recent activity first), one page of

@@ -7,6 +7,8 @@
 
 package ca.gureet.stonechat.features.appearance.impl
 
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIcon
 import io.element.android.compound.theme.Theme
 import kotlinx.collections.immutable.ImmutableList
@@ -20,10 +22,16 @@ data class AppearanceState(
     val showThemeDialog: Boolean,
     /** True after a switch failed; the next start tries again. */
     val iconSwitchFailed: Boolean,
+    /** The inbox's favourites: their size and how many show. */
+    val favourites: FavouritesDisplay,
+    /** The open favourites dialog, or null. */
+    val favouritesDialog: FavouritesDialog?,
     val eventSink: (AppearanceEvent) -> Unit,
 ) {
     val themeOptions: ImmutableList<Theme> get() = THEME_OPTIONS
 }
+
+enum class FavouritesDialog { Size, Count }
 
 /** The order of the Theme dialog (brief M13, decision 4). Black is not offered (Element's feature flag stays off). */
 val THEME_OPTIONS: ImmutableList<Theme> = persistentListOf(Theme.System, Theme.Dark, Theme.Light)
@@ -36,4 +44,12 @@ sealed interface AppearanceEvent {
     data class SetTheme(val theme: Theme) : AppearanceEvent
 
     data class SetLauncherIcon(val icon: LauncherIcon) : AppearanceEvent
+
+    data class OpenFavouritesDialog(val dialog: FavouritesDialog) : AppearanceEvent
+
+    data object DismissFavouritesDialog : AppearanceEvent
+
+    data class SetFavouritesSize(val size: FavouritesSize) : AppearanceEvent
+
+    data class SetFavouritesCount(val count: Int) : AppearanceEvent
 }

@@ -8,8 +8,11 @@
 package ca.gureet.stonechat.features.appearance.impl
 
 import app.cash.turbine.TurbineTestContext
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIcon
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIconController
+import ca.gureet.stonechat.features.appearance.test.FakeFavouritesSettings
 import com.google.common.truth.Truth.assertThat
 import io.element.android.compound.theme.Theme
 import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
@@ -43,7 +46,7 @@ private suspend fun TurbineTestContext<AppearanceState>.awaitState(predicate: (A
 class AppearancePresenterTest {
     @Test
     fun `with nothing stored the theme is Dark and the icon Coral`() = runTest {
-        val presenter = AppearancePresenter(InMemoryAppPreferencesStore(), FakeLauncherIconController())
+        val presenter = AppearancePresenter(InMemoryAppPreferencesStore(), FakeLauncherIconController(), FakeFavouritesSettings())
         presenter.test {
             val state = awaitItem()
             assertThat(state.theme).isEqualTo(Theme.Dark)
@@ -56,7 +59,7 @@ class AppearancePresenterTest {
 
     @Test
     fun `the stored theme and icon are shown`() = runTest {
-        val presenter = AppearancePresenter(InMemoryAppPreferencesStore(theme = Theme.Light.name), FakeLauncherIconController(LauncherIcon.Graphite))
+        val presenter = AppearancePresenter(InMemoryAppPreferencesStore(theme = Theme.Light.name), FakeLauncherIconController(LauncherIcon.Graphite), FakeFavouritesSettings())
         presenter.test {
             val state = awaitState { it.theme == Theme.Light }
             assertThat(state.launcherIcon).isEqualTo(LauncherIcon.Graphite)
@@ -67,7 +70,7 @@ class AppearancePresenterTest {
     @Test
     fun `choosing a theme closes the dialog and stores the choice in Element's preference`() = runTest {
         val store = InMemoryAppPreferencesStore()
-        AppearancePresenter(store, FakeLauncherIconController()).test {
+        AppearancePresenter(store, FakeLauncherIconController(), FakeFavouritesSettings()).test {
             awaitItem().eventSink(AppearanceEvent.OpenThemeDialog)
             val open = awaitState { it.showThemeDialog }
             open.eventSink(AppearanceEvent.SetTheme(Theme.Light))
@@ -83,7 +86,7 @@ class AppearancePresenterTest {
     @Test
     fun `dismissing the dialog keeps the theme`() = runTest {
         val store = InMemoryAppPreferencesStore()
-        AppearancePresenter(store, FakeLauncherIconController()).test {
+        AppearancePresenter(store, FakeLauncherIconController(), FakeFavouritesSettings()).test {
             awaitItem().eventSink(AppearanceEvent.OpenThemeDialog)
             awaitState { it.showThemeDialog }.eventSink(AppearanceEvent.DismissThemeDialog)
             val closed = awaitState { !it.showThemeDialog }
@@ -96,7 +99,7 @@ class AppearancePresenterTest {
     @Test
     fun `choosing an icon stores and switches it once`() = runTest {
         val controller = FakeLauncherIconController()
-        AppearancePresenter(InMemoryAppPreferencesStore(), controller).test {
+        AppearancePresenter(InMemoryAppPreferencesStore(), controller, FakeFavouritesSettings()).test {
             awaitItem().eventSink(AppearanceEvent.SetLauncherIcon(LauncherIcon.Graphite))
             val graphite = awaitState { it.launcherIcon == LauncherIcon.Graphite }
             assertThat(graphite.iconSwitchFailed).isFalse()
@@ -108,9 +111,30 @@ class AppearancePresenterTest {
     }
 
     @Test
+    fun `choosing a favourites size and number closes the dialog and stores it`() = runTest {
+        val favourites = FakeFavouritesSettings()
+        AppearancePresenter(InMemoryAppPreferencesStore(), FakeLauncherIconController(), favourites).test {
+            val start = awaitItem()
+            assertThat(start.favourites).isEqualTo(FavouritesDisplay())
+            assertThat(start.favouritesDialog).isNull()
+            start.eventSink(AppearanceEvent.OpenFavouritesDialog(FavouritesDialog.Size))
+            awaitState { it.favouritesDialog == FavouritesDialog.Size }.eventSink(AppearanceEvent.SetFavouritesSize(FavouritesSize.Large))
+            val large = awaitState { it.favourites.size == FavouritesSize.Large && it.favouritesDialog == null }
+            large.eventSink(AppearanceEvent.OpenFavouritesDialog(FavouritesDialog.Count))
+            awaitState { it.favouritesDialog == FavouritesDialog.Count }.eventSink(AppearanceEvent.SetFavouritesCount(12))
+            val twelve = awaitState { it.favourites.count == 12 && it.favouritesDialog == null }
+            twelve.eventSink(AppearanceEvent.OpenFavouritesDialog(FavouritesDialog.Count))
+            awaitState { it.favouritesDialog == FavouritesDialog.Count }.eventSink(AppearanceEvent.DismissFavouritesDialog)
+            awaitState { it.favouritesDialog == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(favourites.display.value).isEqualTo(FavouritesDisplay(FavouritesSize.Large, 12))
+    }
+
+    @Test
     fun `a failed switch is shown`() = runTest {
         val controller = FakeLauncherIconController(succeeds = false)
-        AppearancePresenter(InMemoryAppPreferencesStore(), controller).test {
+        AppearancePresenter(InMemoryAppPreferencesStore(), controller, FakeFavouritesSettings()).test {
             awaitItem().eventSink(AppearanceEvent.SetLauncherIcon(LauncherIcon.Graphite))
             val failed = awaitState { it.iconSwitchFailed }
             assertThat(failed.launcherIcon).isEqualTo(LauncherIcon.Graphite)
