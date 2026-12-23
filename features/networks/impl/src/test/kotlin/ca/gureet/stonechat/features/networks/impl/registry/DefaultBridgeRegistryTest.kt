@@ -384,6 +384,36 @@ class DefaultBridgeRegistryTest {
     }
 
     @Test
+    fun `A02-3 - a bridge that gave no usable answer is counted until it answers, a refusal is not`() = runTest {
+        directory.discoverResult = DiscoveryResult.Found(listOf(A_BRIDGE_URL, ANOTHER_BRIDGE_URL))
+        directory.whoamiResults[ANOTHER_BRIDGE_URL] = BridgeResult.Failure(BridgeError.NotAllowed("no"))
+        val registry = createRegistry()
+        val badGateway = BridgeError.ServerError(httpStatus = 502, errcode = null, message = null)
+        for (failure in listOf(BridgeError.Unreachable, BridgeError.TimedOut, badGateway)) {
+            directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Failure(failure)
+            val result = registry.refresh()
+            assertThat(result.bridgesNotAnswered).isEqualTo(1)
+            assertThat(result.needsFullRefresh).isTrue()
+        }
+        // A membership pass asks no bridge, so it says that one is still missing.
+        assertThat(registry.refreshMemberships().bridgesNotAnswered).isEqualTo(1)
+
+        directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Failure(BridgeError.Unauthorised)
+        assertThat(registry.refresh().bridgesNotAnswered).isEqualTo(0)
+        directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Success(aWhoami(logins = emptyList()))
+        assertThat(registry.refresh().needsAnotherRefresh).isFalse()
+    }
+
+    @Test
+    fun `A02-3 - a removed bridge is not waited for`() = runTest {
+        directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Failure(BridgeError.Unreachable)
+        val registry = createRegistry()
+        assertThat(registry.refresh().bridgesNotAnswered).isEqualTo(1)
+        registry.forgetBridge(A_BRIDGE_URL)
+        assertThat(registry.refreshMemberships().bridgesNotAnswered).isEqualTo(0)
+    }
+
+    @Test
     fun `no bridges published clears the networks, could not ask keeps them`() = runTest {
         directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Success(aWhoami())
         val registry = createRegistry()

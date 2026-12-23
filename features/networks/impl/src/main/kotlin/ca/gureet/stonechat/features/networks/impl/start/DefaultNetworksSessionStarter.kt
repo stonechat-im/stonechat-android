@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.networks.impl.start
 
+import android.os.SystemClock
 import ca.gureet.stonechat.features.networks.api.NetworksSessionStarter
 import ca.gureet.stonechat.features.networks.impl.di.NetworksSession
 import dev.zacsweers.metro.ContributesBinding
@@ -15,6 +16,7 @@ import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.services.appnavstate.api.AppForegroundStateService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -26,6 +28,7 @@ class DefaultNetworksSessionStarter(
     session: NetworksSession,
     matrixClient: MatrixClient,
     dispatchers: CoroutineDispatchers,
+    appForegroundStateService: AppForegroundStateService,
     @SessionCoroutineScope sessionCoroutineScope: CoroutineScope,
 ) : NetworksSessionStarter {
     private val startup = NetworksStartup(
@@ -33,7 +36,9 @@ class DefaultNetworksSessionStarter(
         leftRooms = session.leftRooms,
         // Leaving and declining in this app. `isUserInRoom` is false for both.
         leftRoomEvents = matrixClient.roomMembershipObserver.updates.filter { !it.isUserInRoom }.map { it.roomId },
+        isInForeground = appForegroundStateService.isInForeground,
         scope = sessionCoroutineScope,
+        nowMs = SystemClock::elapsedRealtime,
         workContext = dispatchers.io,
     )
 
