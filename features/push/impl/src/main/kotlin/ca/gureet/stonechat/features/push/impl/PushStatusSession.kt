@@ -39,9 +39,11 @@ import io.element.android.libraries.pushstore.api.clientsecret.PushClientSecret
 import io.element.android.services.appnavstate.api.AppForegroundStateService
 import io.element.android.services.toolbox.api.sdk.BuildVersionSdkIntProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -49,11 +51,20 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/** The pauses before each new try of a failed registration, while the app is open and online. The last one repeats. */
+private val RETRY_PAUSES = listOf(2.seconds, 15.seconds, 1.minutes, 5.minutes)
+
+/** The inbox says that notifications are not working from this many failures in a row: one is often gone seconds later. */
+private const val FAILURES_BEFORE_BANNER = 2
 
 /**
  * M14: the push status of one session. It gathers the inputs of [PushStatusCalculator] and runs it again when one changes:
@@ -62,6 +73,9 @@ import timber.log.Timber
  *
  * Coming to the foreground after a registration that found no distributor, with one installed now, registers again by
  * itself: a user who installs ntfy and comes back should not have to find "Check again".
+ *
+ * A registration that failed on a server or on the connection is tried again too, while the app is open and online: Element
+ * tries once, when the app starts, and there are no notifications until a try works.
  */
 @SingleIn(SessionScope::class)
 @Inject
@@ -85,6 +99,9 @@ class PushStatusSession(
     private val lastFailure = MutableStateFlow<RegistrationFailureKind?>(null)
     private val registering = MutableStateFlow(false)
 
+    // Failures while online that can pass by themselves, since the last registration that worked.
+    private val failuresInARow = MutableStateFlow(0)
+
     // Element's "Enable notifications for this device" (Neon audit M14-2). True until the store has answered.
     private val deviceNotificationsEnabled = MutableStateFlow(true)
 
@@ -98,8 +115,13 @@ class PushStatusSession(
 
     override val status: StateFlow<PushStatus> = statusFlow
 
-    override val banner: Flow<PushBanner?> = combine(statusFlow, verified, pushSetupStore.notNow(sessionId)) { status, verified, notNow ->
-        PushStatusCalculator.banner(status, verified, notNow)
+    override val banner: Flow<PushBanner?> = combine(
+        statusFlow,
+        verified,
+        pushSetupStore.notNow(sessionId),
+        failuresInARow,
+    ) { status, verified, notNow, failures ->
+        PushStatusCalculator.banner(status, verified, notNow, failedAgain = failures >= FAILURES_BEFORE_BANNER)
     }.distinctUntilChanged()
 
     init {
@@ -163,6 +185,20 @@ class PushStatusSession(
                 }
             }
             .launchIn(sessionCoroutineScope)
+        // Coming back to the app or online starts over with the short pause.
+        sessionCoroutineScope.launch {
+            combine(
+                appForegroundStateService.isInForeground,
+                matrixClient.syncService.isOnline,
+                lastFailure,
+                deviceNotificationsEnabled,
+                readings,
+            ) { inForeground, online, failure, enabled, readings ->
+                inForeground && online && enabled && failure?.isWorthRetrying == true && !PushStatusCalculator.distributorRemoved(readings)
+            }
+                .distinctUntilChanged()
+                .collectLatest { worthRetrying -> if (worthRetrying) keepTrying() }
+        }
         // The verification state changes what the status says at once; read again too, as Element registers on Verified.
         matrixClient.sessionVerificationService.sessionVerifiedStatus
             .drop(1)
@@ -176,19 +212,46 @@ class PushStatusSession(
 
     override suspend fun checkAgain() {
         registrationMutex.withLock {
-            // With the device's notifications off, Element drops every push, and registering again would only put a pusher back
-            // that Element removed. The status says so (Neon audit M14-2).
-            if (!deviceNotificationsEnabled.value) {
-                read()
-                return
-            }
-            if (holdForDistributorChoice()) return
+            if (!canRegister()) return
             registering.value = true
             try {
                 recordAndRead(pushService.ensurePusherIsRegistered(matrixClient))
             } finally {
                 registering.value = false
             }
+        }
+    }
+
+    /** Reads the phone again, and says whether there is anything to register now. */
+    private suspend fun canRegister(): Boolean {
+        // With the device's notifications off, Element drops every push, and registering again would only put a pusher back
+        // that Element removed. The status says so (Neon audit M14-2).
+        if (!deviceNotificationsEnabled.value) {
+            read()
+            return false
+        }
+        return !holdForDistributorChoice()
+    }
+
+    private suspend fun keepTrying() {
+        var tries = 0
+        while (true) {
+            delay(RETRY_PAUSES[tries.coerceAtMost(RETRY_PAUSES.lastIndex)])
+            tries++
+            // In the session's scope: leaving the app, or the success itself, must not cut a registration short.
+            sessionCoroutineScope.launch { tryAgain() }.join()
+        }
+    }
+
+    /**
+     * As [checkAgain], but the status keeps showing the problem until a try works, so the banner and the Delivery card do not
+     * come and go with every try.
+     */
+    private suspend fun tryAgain() {
+        registrationMutex.withLock {
+            // A registration that ran while this one waited for its turn may have worked.
+            if (lastFailure.value?.isWorthRetrying != true || !canRegister()) return
+            recordAndRead(pushService.ensurePusherIsRegistered(matrixClient))
         }
     }
 
@@ -232,12 +295,21 @@ class PushStatusSession(
         val failure = result.exceptionOrNull()
         if (failure == null) {
             lastFailure.value = null
+            failuresInARow.value = 0
         } else {
             // The kind only: Element's messages can hold a URL.
             val kind = failure.toFailureKind()
             // No kind: a network error while registering again. What is known stays, and is not wiped by a registration that
             // could not even try (Neon audit M14-7).
-            if (kind != null) lastFailure.value = kind
+            if (kind != null) {
+                lastFailure.value = kind
+                // Offline, every registration fails, which says nothing about the setup.
+                if (!kind.isWorthRetrying) {
+                    failuresInARow.value = 0
+                } else if (matrixClient.syncService.isOnline.value) {
+                    failuresInARow.update { it + 1 }
+                }
+            }
             Timber.w("Push registration failed: ${kind ?: "offline"}")
         }
         firstResultSeen.value = true

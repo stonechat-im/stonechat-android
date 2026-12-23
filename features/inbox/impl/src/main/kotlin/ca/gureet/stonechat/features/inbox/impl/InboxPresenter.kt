@@ -288,7 +288,8 @@ class InboxPresenter(
                         InboxBanner.BATTERY_OPTIMIZATION -> batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
                         InboxBanner.PUSH_NOT_SET_UP,
                         InboxBanner.PUSH_NOTIFICATIONS_OFF,
-                        InboxBanner.PUSH_DISTRIBUTOR_GONE -> dismissedPushBanner = pushBanner?.name
+                        InboxBanner.PUSH_DISTRIBUTOR_GONE,
+                        InboxBanner.PUSH_FAILED -> dismissedPushBanner = pushBanner?.name
                     }
                 }
                 is InboxEvent.BannerAction -> when (event.banner) {
@@ -301,7 +302,8 @@ class InboxPresenter(
                     // M14: the push banners open the setup screen from the view.
                     InboxBanner.PUSH_NOT_SET_UP,
                     InboxBanner.PUSH_NOTIFICATIONS_OFF,
-                    InboxBanner.PUSH_DISTRIBUTOR_GONE -> Unit
+                    InboxBanner.PUSH_DISTRIBUTOR_GONE,
+                    InboxBanner.PUSH_FAILED -> Unit
                 }
                 is InboxEvent.MarkAsRead -> {
                     menuRoomId = null

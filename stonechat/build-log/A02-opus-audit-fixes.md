@@ -14,6 +14,7 @@ Audit A02 read the whole of Stonechat's own code at `266377d58` and found nine m
 | 19, the PIN screen can be captured in debug builds | Fixed. `FLAG_SECURE` is on in every build. The reason it was off is known now (see Decisions). |
 | 3, a bridge that is down at start is not tried again | Fixed. A refresh counts the bridges that gave no usable answer and says when the server could not be asked; both make the start-up loop ask again, with its pauses (six tries in two minutes). After that, a new chat in any bridge's space, or the app staying in or coming back to the foreground, asks them again. |
 | 4, new chats in WhatsApp communities stay under Requests | Fixed. The start-up loop watches every room the bridges' spaces list, communities and their chats included, not only the rooms with a badge. |
+| 2, a push registration that fails once stays failed, and nothing says so | Fixed. A registration that failed on the homeserver, the push server or the connection is tried again while the app is open and online: after 2 seconds, 15 seconds, a minute, and then every five minutes. From the second failure in a row the inbox says "Notifications are not working", with "Set up", where the reason and "Check again" are. |
 
 ## How it was verified
 
@@ -23,6 +24,9 @@ Audit A02 read the whole of Stonechat's own code at `266377d58` and found nine m
 
 - **3, a bridge that fails is still not trusted.** A bridge that answered earlier in the run and then fails keeps losing its trust until it answers again (its invites are not accepted meanwhile), as the test from the M3 audit demands. It is asked again soon, so this costs little.
 - **3, the foreground loop does not repeat hopeless retries.** Every five minutes in the foreground the bridges are asked once. The six retries follow only when the answer differs from the one the last retries ran out on, so a bridge that is gone for good, or a community with groups the user is not in, costs one round every five minutes.
+- **2, what is not tried again by itself.** No push app installed, several and none chosen, and an account that is not verified wait for the user, as before. A failure without a connection does not count towards the banner, because the inbox says "Waiting for network" then.
+- **2, a quiet retry.** The status keeps showing the problem while a retry runs, instead of "Setting up…", so the banner and the Delivery card do not come and go every few minutes. "Check again" still shows "Setting up…".
+- **2, one problem stays out of the inbox.** "Stonechat could not remove its earlier registration" is retried like the others but shows in Settings only: notifications still arrive, through the public gateway that the user refused.
 - **19, why flow 15 typed a wrong PIN.** Maestro 1.39.0 taps a second time when a tap seems to change nothing: neither the element tree nor a screenshot is different (`retryTapIfNoChange`, on unless a flow says no; read in the byte code of `maestro-client` and `maestro-orchestra` 1.39.0). The keypad's four dots have no text, so only the screenshot could show the change, and a secure window gives none. So 2, 5, 8, 0 became 2, 2, 5, 5. The in-app PIN check passed because it is a text field, whose text is in the tree. The keypad taps now say `retryTapIfNoChange: false`.
 
 ## Problems and open questions for the Director

@@ -14,7 +14,7 @@ import org.junit.Test
 
 /** M8a: the banner's priority (brief decision 7), for every combination of the five inputs. */
 class InboxBannersTest {
-    /** M8a, and M14's push banner (four values: none and the three banners) between recovery and the full-screen intent. */
+    /** M8a, and M14's push banner (none or one of its kinds) between recovery and the full-screen intent. */
     @Test
     fun `the banner follows the priority for every combination of inputs`() {
         var cases = 0
@@ -32,6 +32,7 @@ class InboxBannersTest {
                                     push == PushBanner.NotSetUp -> InboxBanner.PUSH_NOT_SET_UP
                                     push == PushBanner.NotificationsOff -> InboxBanner.PUSH_NOTIFICATIONS_OFF
                                     push == PushBanner.DistributorGone -> InboxBanner.PUSH_DISTRIBUTOR_GONE
+                                    push == PushBanner.Failed -> InboxBanner.PUSH_FAILED
                                     fullScreen -> InboxBanner.FULL_SCREEN_INTENT
                                     battery -> InboxBanner.BATTERY_OPTIMIZATION
                                     else -> null
@@ -56,13 +57,18 @@ class InboxBannersTest {
                 }
             }
         }
-        // 2 x 5 recovery states x 2 x 2 x 2 x 4 push values.
-        assertWithMessage("cases").that(cases).isEqualTo(2 * RecoveryState.entries.size * 8 * 4)
+        // 2 x 5 recovery states x 2 x 2 x 2 x 5 push values.
+        assertWithMessage("cases").that(cases).isEqualTo(2 * RecoveryState.entries.size * 8 * 5)
     }
 
     @Test
     fun `only the push banners open the setup screen`() {
-        val push = setOf(InboxBanner.PUSH_NOT_SET_UP, InboxBanner.PUSH_NOTIFICATIONS_OFF, InboxBanner.PUSH_DISTRIBUTOR_GONE)
+        val push = setOf(
+            InboxBanner.PUSH_NOT_SET_UP,
+            InboxBanner.PUSH_NOTIFICATIONS_OFF,
+            InboxBanner.PUSH_DISTRIBUTOR_GONE,
+            InboxBanner.PUSH_FAILED,
+        )
         InboxBanner.entries.forEach { banner ->
             assertWithMessage(banner.name).that(banner.isPush).isEqualTo(banner in push)
         }

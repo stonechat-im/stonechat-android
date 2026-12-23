@@ -37,10 +37,14 @@ enum class InboxBanner {
 
     /** M14: "Your notification app is gone" (the distributor was uninstalled). */
     PUSH_DISTRIBUTOR_GONE,
+
+    /** "Notifications are not working": registering for them keeps failing. */
+    PUSH_FAILED,
     ;
 
     /** M14: the push banners open the "Set up notifications" screen. */
-    val isPush: Boolean get() = this == PUSH_NOT_SET_UP || this == PUSH_NOTIFICATIONS_OFF || this == PUSH_DISTRIBUTOR_GONE
+    val isPush: Boolean
+        get() = this == PUSH_NOT_SET_UP || this == PUSH_NOTIFICATIONS_OFF || this == PUSH_DISTRIBUTOR_GONE || this == PUSH_FAILED
 
     /** Dismissing a security banner lasts for the session; the permission banners keep their own dismissal (Element's). */
     val isDismissible: Boolean get() = this != OFFLINE
@@ -75,6 +79,7 @@ object InboxBanners {
             PushBanner.NotSetUp -> return InboxBanner.PUSH_NOT_SET_UP
             PushBanner.NotificationsOff -> return InboxBanner.PUSH_NOTIFICATIONS_OFF
             PushBanner.DistributorGone -> return InboxBanner.PUSH_DISTRIBUTOR_GONE
+            PushBanner.Failed -> return InboxBanner.PUSH_FAILED
             null -> Unit
         }
         if (showFullScreenIntentBanner) return InboxBanner.FULL_SCREEN_INTENT

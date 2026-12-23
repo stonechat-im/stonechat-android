@@ -116,7 +116,8 @@ fun InboxView(
             InboxBanner.CONFIRM_RECOVERY_KEY -> onConfirmRecoveryKeyClick()
             InboxBanner.PUSH_NOT_SET_UP,
             InboxBanner.PUSH_NOTIFICATIONS_OFF,
-            InboxBanner.PUSH_DISTRIBUTOR_GONE -> onSetUpPushClick()
+            InboxBanner.PUSH_DISTRIBUTOR_GONE,
+            InboxBanner.PUSH_FAILED -> onSetUpPushClick()
             InboxBanner.OFFLINE,
             InboxBanner.FULL_SCREEN_INTENT,
             InboxBanner.BATTERY_OPTIMIZATION -> state.eventSink(InboxEvent.BannerAction(banner))

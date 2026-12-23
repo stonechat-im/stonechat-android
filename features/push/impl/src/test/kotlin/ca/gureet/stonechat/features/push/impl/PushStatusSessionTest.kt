@@ -11,19 +11,24 @@ import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import ca.gureet.stonechat.features.push.api.GatewayKind
+import ca.gureet.stonechat.features.push.api.PushBanner
 import ca.gureet.stonechat.features.push.api.PushProblem
 import ca.gureet.stonechat.features.push.api.PushStatus
 import ca.gureet.stonechat.pushproviders.unifiedpush.NoOwnGatewayException
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatEarlierPusherRemover
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatOwnGatewayGuard
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.exception.ClientException
+import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.api.verification.SessionVerifiedStatus
 import io.element.android.libraries.matrix.test.FakeMatrixClient
+import io.element.android.libraries.matrix.test.sync.FakeSyncService
 import io.element.android.libraries.matrix.test.verification.FakeSessionVerificationService
 import io.element.android.libraries.permissions.test.FakePermissionStateProvider
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
+import io.element.android.libraries.push.api.PushService
 import io.element.android.libraries.push.api.PusherRegistrationFailure
 import io.element.android.libraries.push.test.FakePushService
 import io.element.android.libraries.pushproviders.api.Config
@@ -37,17 +42,26 @@ import io.element.android.libraries.pushstore.test.userpushstore.clientsecret.Fa
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.services.toolbox.test.sdk.FakeBuildVersionSdkIntProvider
 import io.element.android.tests.testutils.testCoroutineDispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory as AndroidPreferenceDataStoreFactory
 
 private const val SECRET = "aSecret"
 private const val PUBLIC_GATEWAY = "https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify"
 private const val OWN_GATEWAY = "https://ntfy.example.org/_matrix/push/v1/notify"
 private val ntfyApp = Distributor(value = "io.heckel.ntfy", name = "ntfy")
+private val refusal = PusherRegistrationFailure.RegistrationFailure(ClientException.Generic("M_UNKNOWN", details = null), isRegisteringAgain = false)
 
 class PushStatusSessionTest {
     // What the phone and Element's stores hold, changed by the tests.
@@ -55,6 +69,10 @@ class PushStatusSessionTest {
     private var storedDistributor: String? = ntfyApp.value
     private var config: Config? = Config(url = OWN_GATEWAY, pushKey = "aKey")
     private var registrations = 0
+    private var registrationTakes = Duration.ZERO
+
+    // Registering fails with this, when set.
+    private var registrationFailure: Throwable? = null
     private val removedFor = mutableListOf<String>()
     private val unifiedPushStore = object : UnifiedPushStore {
         var endpoint: String? = "https://ntfy.example.org/aTopic"
@@ -81,6 +99,7 @@ class PushStatusSessionTest {
     }
     private val verification = FakeSessionVerificationService(initialSessionVerifiedStatus = SessionVerifiedStatus.Verified)
     private val foreground = FakeAppForegroundStateService(initialForegroundValue = true)
+    private val syncService = FakeSyncService(initialSyncState = SyncState.Running)
     private val userPushStore = FakeUserPushStore()
     private val defaultGateway = object : DefaultPushGatewayHttpUrlProvider {
         override fun provide() = PUBLIC_GATEWAY
@@ -93,7 +112,7 @@ class PushStatusSessionTest {
     }
 
     private fun TestScope.createSession(onlyOwnGateway: Boolean = false): PushStatusSession {
-        val pushService = FakePushService(
+        val fakePushService = FakePushService(
             currentPushProvider = {
                 FakePushProvider(
                     distributors = installed,
@@ -104,14 +123,22 @@ class PushStatusSessionTest {
             },
             ensurePusherIsRegisteredResult = {
                 registrations++
-                config = Config(url = OWN_GATEWAY, pushKey = "aKey")
-                unifiedPushStore.endpoint = "https://ntfy.example.org/aTopic"
-                unifiedPushStore.gateway = OWN_GATEWAY
-                Result.success(Unit)
+                registrationFailure?.let { Result.failure(it) } ?: run {
+                    config = Config(url = OWN_GATEWAY, pushKey = "aKey")
+                    unifiedPushStore.endpoint = "https://ntfy.example.org/aTopic"
+                    unifiedPushStore.gateway = OWN_GATEWAY
+                    Result.success(Unit)
+                }
             },
         )
+        val pushService = object : PushService by fakePushService {
+            override suspend fun ensurePusherIsRegistered(matrixClient: MatrixClient): Result<Unit> {
+                delay(registrationTakes)
+                return fakePushService.ensurePusherIsRegistered(matrixClient)
+            }
+        }
         return PushStatusSession(
-            matrixClient = FakeMatrixClient(sessionVerificationService = verification),
+            matrixClient = FakeMatrixClient(sessionVerificationService = verification, syncService = syncService),
             pushService = pushService,
             permissionStateProvider = FakePermissionStateProvider(permissionGranted = true),
             sdkIntProvider = FakeBuildVersionSdkIntProvider(Build.VERSION_CODES.TIRAMISU),
@@ -130,6 +157,11 @@ class PushStatusSessionTest {
             coroutineDispatchers = testCoroutineDispatchers(),
             sessionCoroutineScope = backgroundScope,
         )
+    }
+
+    private fun TestScope.letTimePass(duration: Duration) {
+        advanceTimeBy(duration)
+        runCurrent()
     }
 
     @Test
@@ -211,6 +243,132 @@ class PushStatusSessionTest {
         session.record(Result.failure(PusherRegistrationFailure.RegistrationFailure(offline, isRegisteringAgain = true)))
         runCurrent()
         assertThat(session.status.value).isEqualTo(PushStatus.Problem(PushProblem.NoOwnGateway))
+    }
+
+    @Test
+    fun `a failed registration is tried again by itself, and the status shows the problem until it works`() = runTest {
+        registrationFailure = refusal
+        registrationTakes = 5.seconds
+        val session = createSession()
+        session.record(Result.failure(refusal))
+        runCurrent()
+        val statuses = mutableListOf<PushStatus>()
+        backgroundScope.launch { session.status.collect { statuses += it } }
+
+        letTimePass(2.seconds + 5.seconds)
+        assertThat(registrations).isEqualTo(1)
+        registrationFailure = null
+        letTimePass(15.seconds + 5.seconds)
+        assertThat(registrations).isEqualTo(2)
+        assertThat(statuses).containsExactly(
+            PushStatus.Problem(PushProblem.HomeserverRejected),
+            PushStatus.Active("ntfy", GatewayKind.Own("ntfy.example.org")),
+        ).inOrder()
+        // It worked, so that was the last try.
+        letTimePass(1.hours)
+        assertThat(registrations).isEqualTo(2)
+    }
+
+    @Test
+    fun `the pauses between the tries grow to five minutes, and the banner comes with the second failure`() = runTest {
+        registrationFailure = refusal
+        val session = createSession()
+        val banners = mutableListOf<PushBanner?>()
+        backgroundScope.launch { session.banner.collect { banners += it } }
+        session.record(Result.failure(refusal))
+        runCurrent()
+        assertThat(banners).isEqualTo(listOf(null))
+
+        listOf(2.seconds, 15.seconds, 1.minutes, 5.minutes, 5.minutes).forEachIndexed { index, pause ->
+            letTimePass(pause - 1.milliseconds)
+            assertThat(registrations).isEqualTo(index)
+            letTimePass(1.milliseconds)
+            assertThat(registrations).isEqualTo(index + 1)
+            assertThat(banners).isEqualTo(listOf(null, PushBanner.Failed))
+        }
+        registrationFailure = null
+        letTimePass(5.minutes)
+        assertThat(banners).isEqualTo(listOf(null, PushBanner.Failed, null))
+    }
+
+    @Test
+    fun `a failed registration is tried again only while the app is open and online`() = runTest {
+        foreground.givenIsInForeground(false)
+        val session = createSession()
+        session.record(Result.failure(refusal))
+        letTimePass(1.hours)
+        assertThat(registrations).isEqualTo(0)
+
+        syncService.emitSyncState(SyncState.Offline)
+        foreground.givenIsInForeground(true)
+        letTimePass(1.hours)
+        assertThat(registrations).isEqualTo(0)
+
+        syncService.emitSyncState(SyncState.Running)
+        letTimePass(2.seconds)
+        assertThat(registrations).isEqualTo(1)
+        assertThat(session.status.value).isEqualTo(PushStatus.Active("ntfy", GatewayKind.Own("ntfy.example.org")))
+    }
+
+    @Test
+    fun `what only the user can solve is not tried again`() = runTest {
+        val session = createSession()
+        listOf(
+            PusherRegistrationFailure.NoDistributorsAvailable(),
+            PusherRegistrationFailure.AccountNotVerified(),
+            DistributorChoiceNeededException(),
+        ).forEach {
+            session.record(Result.failure(it))
+            letTimePass(1.hours)
+        }
+        assertThat(registrations).isEqualTo(0)
+
+        // The push app is gone, so there is nothing to register with until it is installed again.
+        installed = emptyList()
+        session.record(Result.failure(refusal))
+        letTimePass(1.hours)
+        assertThat(registrations).isEqualTo(0)
+    }
+
+    @Test
+    fun `leaving the app does not cut a registration short, and coming back does not repeat one that worked`() = runTest {
+        registrationTakes = 10.seconds
+        val session = createSession()
+        session.record(Result.failure(refusal))
+        // The try starts after two seconds.
+        letTimePass(3.seconds)
+        foreground.givenIsInForeground(false)
+        letTimePass(1.seconds)
+        foreground.givenIsInForeground(true)
+        letTimePass(8.seconds)
+        assertThat(registrations).isEqualTo(1)
+        assertThat(session.status.value).isEqualTo(PushStatus.Active("ntfy", GatewayKind.Own("ntfy.example.org")))
+        letTimePass(1.hours)
+        assertThat(registrations).isEqualTo(1)
+    }
+
+    @Test
+    fun `failures while offline do not count for the banner`() = runTest {
+        val offline = PusherRegistrationFailure.RegistrationFailure(
+            ClientException.Generic("error sending request for url (https://example.org/)", details = null),
+            isRegisteringAgain = false,
+        )
+        registrationFailure = offline
+        syncService.emitSyncState(SyncState.Offline)
+        val session = createSession()
+        val banners = mutableListOf<PushBanner?>()
+        backgroundScope.launch { session.banner.collect { banners += it } }
+        repeat(3) {
+            session.record(Result.failure(offline))
+            runCurrent()
+        }
+        syncService.emitSyncState(SyncState.Running)
+        letTimePass(2.seconds)
+        assertThat(registrations).isEqualTo(1)
+        assertThat(banners).isEqualTo(listOf(null))
+        letTimePass(15.seconds)
+        assertThat(registrations).isEqualTo(2)
+        assertThat(banners).isEqualTo(listOf(null, PushBanner.Failed))
     }
 
     @Test
