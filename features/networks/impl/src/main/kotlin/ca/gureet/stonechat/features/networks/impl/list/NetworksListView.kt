@@ -31,14 +31,11 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import ca.gureet.stonechat.features.networks.impl.R
 import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
+import ca.gureet.stonechat.libraries.stonechatui.network.NetworkAvatar
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.ProgressDialog
 import io.element.android.libraries.designsystem.components.SimpleModalBottomSheet
-import io.element.android.libraries.designsystem.components.avatar.Avatar
-import io.element.android.libraries.designsystem.components.avatar.AvatarData
-import io.element.android.libraries.designsystem.components.avatar.AvatarSize
-import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
 import io.element.android.libraries.designsystem.components.dialogs.ErrorDialog
@@ -191,11 +188,7 @@ private fun NetworkRowItem(
 ) {
     ListItem(
         leadingContent = ListItemContent.Custom {
-            Avatar(
-                avatarData = AvatarData(id = row.networkId, name = row.networkName, url = row.iconMxcUrl, size = AvatarSize.RoomListItem),
-                avatarType = AvatarType.User,
-                forcedAvatarSize = 44.dp,
-            )
+            NetworkAvatar(networkId = row.networkId, name = row.networkName, iconMxcUrl = row.iconMxcUrl, size = 44.dp)
         },
         trailingContent = trailing?.let { ListItemContent.Custom { _ -> it() } }
             ?: ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChevronRight())),
