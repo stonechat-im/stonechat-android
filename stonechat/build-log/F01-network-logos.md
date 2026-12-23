@@ -1,8 +1,8 @@
 # F01 Network logos without federation
 
-Status: in progress
+Status: done
 Date: 2026-12-23
-Branch and pull request: `claude/project-thread-0bp0yl`
+Branch and pull request: `claude/project-thread-0bp0yl`, pull request #26
 Upstream base: `v26.11.1` (unchanged)
 
 ## Result
@@ -30,7 +30,17 @@ Each mautrix bridge writes its network's icon into `whoami` and the bridge info 
 
 ## How it was verified
 
-See the pull request.
+CI of the code commit (pull request #26, head `5421e53b`, run 51249557472 and the rig workflow):
+
+- Build of the fdroid debug APK: passed.
+- Unit tests: none failed. Networks 566 run, 7 skipped; inbox 109; `NetworkLogoTest` 3; Element messages tests 135, 1 skipped; and the other modules the workflow lists.
+- Previews rendered (364 images, `NetworkLogos` Day and Night among them). They are not published from this branch.
+- Networks code against the rig: passed.
+- Emulator smoke test: passed. The invited-only user's first sign-in failed once on the picker and passed on the runner's retry (the start-up freeze of A01's Handoff point 4).
+
+The shapes of the eleven logos were also looked at by drawing the drawables' paths in a desktop browser.
+
+Not verified: the logos as Android draws them were not looked at (builders cannot download the images), nothing ran on a phone, and the smoke test's bridge is not on the list, so no flow shows a shipped logo.
 
 ## For the next hand test
 
