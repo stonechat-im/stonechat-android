@@ -23,6 +23,8 @@ dependencies {
     api(projects.features.inbox.api)
     // M7: badges, chips and hidden bridge rooms come from the networks module's RoomOrigins and BridgeRegistry.
     implementation(projects.features.networks.api)
+    // The favourites' size and number, set on the Appearance screen.
+    implementation(projects.features.appearance.api)
     // M14: the push banner reads the push status.
     implementation(projects.features.push.api)
     implementation(projects.features.home.api)
@@ -53,6 +55,7 @@ dependencies {
     implementation(libs.coil.compose)
 
     testCommonDependencies(libs)
+    testImplementation(projects.features.appearance.test)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.features.networks.test)
     testImplementation(projects.features.push.test)
