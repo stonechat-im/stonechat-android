@@ -90,7 +90,7 @@ appId: ca.gureet.stonechat.debug
 - tapOn:
     id: "stonechat-newchat-matrix"
 - extendedWaitUntil:
-    visible: "New room"
+    visible: "Join room by address"
     timeout: 30000
 - takeScreenshot: build/maestro/204-NewChatMatrix
 - back
