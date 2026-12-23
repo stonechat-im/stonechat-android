@@ -46,7 +46,7 @@ No new external dependency. `features:networks:api` and `impl` now depend on `fe
 - A contact is asked for by the Matrix ID of the bridge's own user for them, which every bridge understands (Instagram cannot look a username up).
 - The app joins the room that the user's own bridge returns for the chat it was just asked to make.
 - A bridge that does not announce a way to find people is not offered.
-- "Starting chat" can be ended with Cancel or Back (audit A02-39): the bridge may load the chat's history before it answers, and the app waits up to 210 seconds. Cancel ends the wait only. If the bridge makes the chat all the same, it comes into the inbox like any other new chat, so nothing is said about it.
+- "Starting chat" can be ended with Cancel or Back (audit A02-39): the bridge may load the chat's history before it answers, and the app waits up to 210 seconds. Cancel ends the wait only. If the bridge makes the chat all the same, it arrives like any other chat from the bridge (as an invite under Requests when the bridge does not put the user in the room itself), so the app says nothing about it.
 - Small differences from the mockup `NewChat`: no "New group" row, chips 8 dp apart (mockup 6), "Send with" 12 dp below the search (mockup 16), and chips are text only, as drawn there.
 - The branch is `claude/project-thread-stggeh`, not `m/17-...`, as the session required.
 
