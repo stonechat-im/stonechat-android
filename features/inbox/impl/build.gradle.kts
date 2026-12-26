@@ -15,6 +15,13 @@ plugins {
 
 android {
     namespace = "ca.gureet.stonechat.features.inbox.impl"
+
+    // Compose tests need the merged manifest (it declares their host activity) and the module's resources.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 setupDependencyInjection()
@@ -54,7 +61,7 @@ dependencies {
     // M7: the network badge loads the bridge's icon like Element's avatars do, with its own letter fallback.
     implementation(libs.coil.compose)
 
-    testCommonDependencies(libs)
+    testCommonDependencies(libs, includeTestComposeView = true)
     testImplementation(projects.features.appearance.test)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.features.networks.test)

@@ -1,0 +1,90 @@
+# Copyright (c) 2026 gureet
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Please see LICENSE files in the repository root for full details.
+
+# The release build (R8 on) still starts, signs in, lists the chats, opens one and sends a message. Shrinking removes and
+# renames code, which can break a release build in ways the debug flows never see. The sign-in steps are 01_signin's.
+# No screenshots: "Hide content in recent apps" is on, and only a debug build lets the runner turn it off.
+# The release build refuses the rig's cleartext bridge, so the networks screens are not covered here.
+appId: ca.gureet.stonechat
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Continue|.*isn't responding.*"
+    timeout: 60000
+- tapOn:
+    text: "Wait"
+    optional: true
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 60000
+- assertVisible: "Stonechat"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible:
+      id: "change_server-server"
+    timeout: 20000
+- tapOn:
+    id: "change_server-server"
+- eraseText: 40
+- inputText: ${SMOKE_HOMESERVER_URL}
+- hideKeyboard
+- tapOn:
+    id: "login-continue"
+- extendedWaitUntil:
+    visible:
+      id: "login-email_username"
+    timeout: 60000
+- tapOn:
+    id: "login-email_username"
+- inputText: ${SMOKE_USERNAME}
+- tapOn:
+    id: "login-password"
+- inputText: ${SMOKE_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "login-continue"
+# The first-run screens, whichever come, until the inbox list shows.
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: "stonechat-inbox-list"
+    commands:
+      - tapOn:
+          text: "Wait"
+          optional: true
+      - tapOn:
+          id: "stonechat-picker-(skip|done)"
+          optional: true
+      - tapOn:
+          text: "Not now"
+          optional: true
+# Each optional tap above waits a few seconds, and this is the last wait for a slow first sync.
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      text: ${SMOKE_CHAT1}
+    direction: DOWN
+    timeout: 60000
+- tapOn: ${SMOKE_CHAT1}
+- extendedWaitUntil:
+    visible:
+      id: "timeline"
+    timeout: 60000
+- tapOn:
+    id: "text_editor"
+- inputText: "Release build check"
+- tapOn: "Send message"
+- hideKeyboard
+- assertVisible: "Release build check"
+- back
+- extendedWaitUntil:
+    visible:
+      id: "stonechat-inbox-list"
+    timeout: 30000
