@@ -22,7 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,7 +46,6 @@ import io.element.android.libraries.designsystem.components.dialogs.TextFieldDia
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.ButtonSize
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -59,14 +60,6 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.api.core.RoomId
 
-/** Test tags used by the smoke flows. */
-object NetworksListTestTags {
-    const val ADD_BRIDGE = "stonechat-networks-add-bridge"
-    const val SECTION_CONNECTED = "stonechat-networks-connected"
-    const val SECTION_ATTENTION = "stonechat-networks-attention"
-    const val SECTION_AVAILABLE = "stonechat-networks-available"
-}
-
 @Composable
 fun NetworksListView(
     state: NetworksListState,
@@ -75,9 +68,10 @@ fun NetworksListView(
     onOpenRoom: (RoomId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val latestOnOpenRoom by rememberUpdatedState(onOpenRoom)
     state.botChatToOpen?.let { roomId ->
         LaunchedEffect(roomId) {
-            onOpenRoom(roomId)
+            latestOnOpenRoom(roomId)
             state.eventSink(NetworksListEvent.BotChatOpened)
         }
     }

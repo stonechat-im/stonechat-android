@@ -28,12 +28,14 @@ class FakeBridgeRegistry(
     hiddenRoomIds: Set<RoomId> = emptySet(),
     botUserIds: Set<UserId> = emptySet(),
     roomBadges: Map<RoomId, NetworkBadge> = emptyMap(),
+    bridgeRoomIds: Set<RoomId> = roomBadges.keys,
     var refreshResult: suspend () -> RefreshResult = { RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = networks.size) },
 ) : BridgeRegistry {
     override val networks = MutableStateFlow(networks)
     override val hiddenRoomIds = MutableStateFlow(hiddenRoomIds)
     override val botUserIds = MutableStateFlow(botUserIds)
     override val roomBadges = MutableStateFlow(roomBadges)
+    override val bridgeRoomIds = MutableStateFlow(bridgeRoomIds)
 
     var refreshCount = 0
         private set

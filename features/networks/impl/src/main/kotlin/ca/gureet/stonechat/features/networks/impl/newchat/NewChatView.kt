@@ -76,16 +76,6 @@ import io.element.android.libraries.designsystem.utils.scaffoldScrollableContent
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings
 
-/** Test tags used by the smoke flows. */
-object NewChatTestTags {
-    const val SCREEN = "stonechat-newchat"
-    const val SEARCH = "stonechat-newchat-search"
-    const val CHIP = "stonechat-newchat-chip"
-    const val MATRIX_CHIP = "stonechat-newchat-matrix"
-    const val SUGGESTION = "stonechat-newchat-suggestion"
-    const val PERSON = "stonechat-newchat-person"
-}
-
 // Sizes from the mockup `NewChat`: a 48 dp search pill, 32 dp chips in a 44 dp touch target, 64 dp rows with 44 dp pictures.
 private val SEARCH_HEIGHT = 48.dp
 private val CHIP_HEIGHT = 32.dp
@@ -279,36 +269,38 @@ private fun SearchField(state: NewChatState) {
 
 @Composable
 private fun Chips(state: NewChatState, onMatrixClick: () -> Unit) {
-    Text(
-        text = stringResource(R.string.screen_stonechat_newchat_send_with),
-        modifier = Modifier.padding(start = SIDE, end = SIDE, top = 12.dp),
-        style = ElementTheme.typography.fontBodySmRegular,
-        color = ElementTheme.colors.textSecondary,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = SIDE),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        state.accounts.forEach { account ->
-            val name = account.accountName?.let {
-                stringResource(R.string.screen_stonechat_newchat_account_chip, account.networkName, it)
-            } ?: account.networkName
+    Column {
+        Text(
+            text = stringResource(R.string.screen_stonechat_newchat_send_with),
+            modifier = Modifier.padding(start = SIDE, end = SIDE, top = 12.dp),
+            style = ElementTheme.typography.fontBodySmRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = SIDE),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            state.accounts.forEach { account ->
+                val name = account.accountName?.let {
+                    stringResource(R.string.screen_stonechat_newchat_account_chip, account.networkName, it)
+                } ?: account.networkName
+                Chip(
+                    text = name,
+                    selected = account.key == state.selectedKey,
+                    onClick = { state.eventSink(NewChatEvent.SelectAccount(account.key)) },
+                    modifier = Modifier.stonechatTestTag(NewChatTestTags.CHIP),
+                )
+            }
             Chip(
-                text = name,
-                selected = account.key == state.selectedKey,
-                onClick = { state.eventSink(NewChatEvent.SelectAccount(account.key)) },
-                modifier = Modifier.stonechatTestTag(NewChatTestTags.CHIP),
+                text = stringResource(R.string.screen_stonechat_newchat_matrix),
+                selected = false,
+                onClick = onMatrixClick,
+                modifier = Modifier.stonechatTestTag(NewChatTestTags.MATRIX_CHIP),
             )
         }
-        Chip(
-            text = stringResource(R.string.screen_stonechat_newchat_matrix),
-            selected = false,
-            onClick = onMatrixClick,
-            modifier = Modifier.stonechatTestTag(NewChatTestTags.MATRIX_CHIP),
-        )
     }
 }
 

@@ -212,12 +212,13 @@ internal fun sanitizeBridgeUrls(entries: List<String>, allowCleartext: Boolean):
 /** One bridge URL as [sanitizeBridgeUrls] keeps it, or null when it may not receive the token. */
 internal fun sanitizeBridgeUrl(entry: String, allowCleartext: Boolean): String? {
     val trimmed = entry.trim()
-    val schemeOk = trimmed.startsWith("https://", ignoreCase = true) || (allowCleartext && trimmed.startsWith("http://", ignoreCase = true))
+    val schemeOk = trimmed.startsWith("https://", ignoreCase = true) || allowCleartext && trimmed.startsWith("http://", ignoreCase = true)
     if (!schemeOk) return null
     // Checked on the raw text, because OkHttp resolves `.` and `..` while it parses.
     if (rawPathSegments(trimmed).any { it.isNotEmpty() && isUnsafePathSegment(it) }) return null
     val url = trimmed.toHttpUrlOrNull() ?: return null
-    if (url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null || url.query != null) return null
+    if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+    if (url.fragment != null || url.query != null) return null
     if (url.pathSegments.any { isUnsafePathSegment(it) && it.isNotEmpty() }) return null
     return url.toString().trimEnd('/')
 }

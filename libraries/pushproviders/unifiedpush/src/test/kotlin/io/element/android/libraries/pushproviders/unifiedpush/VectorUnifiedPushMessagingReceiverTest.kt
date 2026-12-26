@@ -12,11 +12,11 @@ package io.element.android.libraries.pushproviders.unifiedpush
 
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
+import app.cash.turbine.test
 import ca.gureet.stonechat.pushproviders.unifiedpush.NoOwnGatewayException
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatEarlierPusherRemover
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatOwnGatewayGuard
 import ca.gureet.stonechat.pushproviders.unifiedpush.StonechatOwnGatewayPolicy
-import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.AN_EXCEPTION

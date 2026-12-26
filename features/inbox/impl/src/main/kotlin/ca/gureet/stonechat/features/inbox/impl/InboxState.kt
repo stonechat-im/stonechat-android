@@ -37,6 +37,8 @@ data class InboxState(
     val rowMenu: InboxRowMenu?,
     /** M8a: the one banner at the top of the list, or none. */
     val banner: InboxBanner?,
+    /** The name of the network that signed the user out, for [InboxBanner.NETWORK_SIGNED_OUT]. */
+    val signedOutNetwork: String?,
     /** M8a: the Requests row, shown only while there are invites. */
     val requests: InboxRequests?,
     /** M8a: the favourites grid, at most the user's number, after the chips' filter. Empty hides the grid. */
@@ -75,8 +77,10 @@ data class InboxRowMenu(
     val manualTag: ManualTag?,
     /** The networks to choose from. */
     val networkChoices: ImmutableList<InboxChip>,
-    // M8b: from the chat's row (main list, favourites or search results), so they follow the room's changes.
-    /** "Mark as read" when true, else "Mark as unread" (Element's `hasNewContent`). */
+    /**
+     * "Mark as read" when true, else "Mark as unread" (Element's `hasNewContent`). This and the three below come from the
+     * chat's row (main list, favourites or search results), so they follow the room's changes.
+     */
     val hasNewContent: Boolean = false,
     val isFavorite: Boolean = false,
     val isMuted: Boolean = false,

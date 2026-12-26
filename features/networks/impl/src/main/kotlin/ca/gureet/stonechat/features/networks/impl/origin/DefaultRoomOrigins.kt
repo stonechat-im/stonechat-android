@@ -301,6 +301,7 @@ internal class DefaultRoomOrigins(
         wake.trySend(Unit)
     }
 
+    @Suppress("LoopWithTooManyJumpStatements")
     private fun startWorker() {
         if (!workerStarted.compareAndSet(false, true)) return
         scope.launch(workContext) {

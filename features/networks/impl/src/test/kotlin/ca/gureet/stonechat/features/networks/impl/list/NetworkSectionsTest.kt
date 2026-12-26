@@ -9,8 +9,8 @@ package ca.gureet.stonechat.features.networks.impl.list
 
 import ca.gureet.stonechat.features.networks.api.BridgeReachability
 import ca.gureet.stonechat.features.networks.api.LoginState
-import ca.gureet.stonechat.features.networks.impl.registry.A_BRIDGE_URL
 import ca.gureet.stonechat.features.networks.impl.registry.ANOTHER_BRIDGE_URL
+import ca.gureet.stonechat.features.networks.impl.registry.A_BRIDGE_URL
 import ca.gureet.stonechat.features.networks.impl.registry.aLogin
 import ca.gureet.stonechat.features.networks.impl.registry.aWhoami
 import ca.gureet.stonechat.features.networks.impl.registry.toNetwork
@@ -48,9 +48,11 @@ class NetworkSectionsTest {
         ).toNetwork(A_BRIDGE_URL)
         val sections = networkSections(listOf(network), emptySet())
         assertThat(sections.needsAttention.map { it.loginId to it.status })
-            .containsExactly("a" to RowStatus.SIGNED_OUT, "b" to RowStatus.LOGIN_ERROR).inOrder()
+            .containsExactly("a" to RowStatus.SIGNED_OUT, "b" to RowStatus.LOGIN_ERROR)
+            .inOrder()
         assertThat(sections.connected.map { it.loginId to it.status })
-            .containsExactly("c" to RowStatus.RECONNECTING, "d" to RowStatus.CONNECTING).inOrder()
+            .containsExactly("c" to RowStatus.RECONNECTING, "d" to RowStatus.CONNECTING)
+            .inOrder()
     }
 
     @Test

@@ -40,7 +40,8 @@ val SemanticColors.placeholderBackground
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)
 val SemanticColors.messageFromMeBackground
-    get() = if (isLight) StonechatAliasesLight.messageFromMeBackground else StonechatAliases.messageFromMeBackground // STONECHAT: outgoing bubble, a tint of the accent (M6, light M13a)
+    // STONECHAT: outgoing bubble, a tint of the accent (M6, light M13a)
+    get() = if (isLight) StonechatAliasesLight.messageFromMeBackground else StonechatAliases.messageFromMeBackground
 
 // This color is not present in Semantic color, so put hard-coded value for now
 @OptIn(CoreColorToken::class)

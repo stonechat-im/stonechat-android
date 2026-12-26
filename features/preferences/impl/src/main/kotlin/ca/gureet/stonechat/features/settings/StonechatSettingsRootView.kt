@@ -7,7 +7,6 @@
 
 package ca.gureet.stonechat.features.settings
 
-import ca.gureet.stonechat.features.push.api.PushStatus
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -35,6 +34,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.gureet.stonechat.features.networks.api.NetworksCount
+import ca.gureet.stonechat.features.push.api.PushStatus
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -57,21 +57,6 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import io.element.android.libraries.testtags.TestTags
 import io.element.android.libraries.testtags.testTag
-
-/** Test tags of the Settings root, seen by UI Automator and Maestro as resource IDs. */
-object StonechatSettingsTestTag {
-    const val NETWORKS = "stonechat-settings-networks"
-    const val NOTIFICATIONS = "stonechat-settings-notifications"
-
-    /** M13a's tag, kept so its smoke flows still find the row. */
-    const val APPEARANCE = "stonechat-settings-appearance"
-    const val MEDIA = "stonechat-settings-media"
-    const val PRIVACY = "stonechat-settings-privacy"
-    const val ABOUT = "stonechat-settings-about"
-    const val DEVELOPER = "stonechat-settings-developer"
-    const val SIGN_OUT = "stonechat-settings-sign-out"
-    const val VERSION = "stonechat-settings-version"
-}
 
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
@@ -151,7 +136,11 @@ fun StonechatSettingsRootView(
             title = R.string.stonechat_settings_privacy,
             // Element's rule: the secure-backup row shows once the session needs no more verifying.
             subtitle = stringResource(
-                if (state.preferencesAccountState.showSecureBackup) R.string.stonechat_settings_privacy_verified else R.string.stonechat_settings_privacy_not_verified
+                if (state.preferencesAccountState.showSecureBackup) {
+                    R.string.stonechat_settings_privacy_verified
+                } else {
+                    R.string.stonechat_settings_privacy_not_verified
+                }
             ),
             tag = StonechatSettingsTestTag.PRIVACY,
             showBadge = state.preferencesAccountState.showSecureBackupBadge,

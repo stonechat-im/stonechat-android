@@ -10,9 +10,9 @@ package io.element.android.features.preferences.impl
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import ca.gureet.stonechat.features.appearance.test.FakeAppearanceEntryPoint
+import ca.gureet.stonechat.features.networks.test.FakeNetworksEntryPoint
 import ca.gureet.stonechat.features.privacy.test.FakePrivacyEntryPoint
 import ca.gureet.stonechat.features.push.test.FakePushEntryPoint
-import ca.gureet.stonechat.features.networks.test.FakeNetworksEntryPoint
 import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.testing.junit4.util.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
@@ -70,6 +70,7 @@ class DefaultPreferencesEntryPointTest {
             override fun navigateToBugReport() = lambdaError()
             override fun navigateToSecureBackup() = lambdaError()
             override fun navigateToRoomNotificationSettings(roomId: RoomId) = lambdaError()
+
             // STONECHAT: the new callback.
             override fun navigateToRoom(roomId: RoomId) = lambdaError()
             override fun navigateToEvent(roomId: RoomId, eventId: EventId) = lambdaError()

@@ -39,12 +39,12 @@ import ca.gureet.stonechat.features.inbox.impl.previewFavourites
 import ca.gureet.stonechat.features.inbox.impl.ui.StonechatInboxTestTag
 import ca.gureet.stonechat.features.inbox.impl.ui.stonechatInboxTestTag
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.core.extensions.toSafeLength
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.ui.strings.CommonStrings

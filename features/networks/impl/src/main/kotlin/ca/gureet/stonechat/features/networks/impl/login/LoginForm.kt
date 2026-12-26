@@ -11,6 +11,7 @@ import ca.gureet.stonechat.features.networks.impl.client.InputField
 import ca.gureet.stonechat.features.networks.impl.client.InputFieldType
 import ca.gureet.stonechat.features.networks.impl.client.LoginAttachment
 import ca.gureet.stonechat.features.networks.impl.client.LoginStep
+import io.element.android.libraries.core.data.tryOrNull
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -151,7 +152,7 @@ internal fun fieldAdvice(field: FormField, value: String): FieldAdvice? {
     val hints = field.hints
     if (hints.minLength != null && value.length < hints.minLength) return FieldAdvice.TOO_SHORT
     if (hints.maxLength != null && value.length > hints.maxLength) return FieldAdvice.TOO_LONG
-    val regex = hints.pattern?.let { runCatching { Regex(it) }.getOrNull() }
+    val regex = hints.pattern?.let { tryOrNull { Regex(it) } }
     if (regex != null && !regex.containsMatchIn(value)) return FieldAdvice.PATTERN
     return null
 }

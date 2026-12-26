@@ -30,6 +30,13 @@ interface BridgeRegistry {
     /** Every room known to belong to a network, with its badge. [networkFor] reads the same map. */
     val roomBadges: StateFlow<Map<RoomId, NetworkBadge>>
 
+    /**
+     * Every room the bridges' spaces list, with the rooms of the spaces inside them (a WhatsApp community, a Discord
+     * server) and those spaces themselves. Larger than [roomBadges], which leaves those out: a change here means that a
+     * bridge made or removed a chat.
+     */
+    val bridgeRoomIds: StateFlow<Set<RoomId>>
+
     /** The badge for a room, or null for a room outside every bridge space. A map lookup. */
     fun networkFor(roomId: RoomId): NetworkBadge?
 

@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.SharedHistoryIcon
@@ -40,16 +39,6 @@ import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.libraries.textcomposer.model.aTextEditorStateMarkdown
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.persistentListOf
-
-/** 0 a group on a network, 1 a direct chat on a network, 2 a chat outside every network (Element's look). */
-internal class ChatNetworkLabelProvider : PreviewParameterProvider<ChatNetworkLabel?> {
-    override val values: Sequence<ChatNetworkLabel?>
-        get() = sequenceOf(
-            ChatNetworkLabel(networkName = "WhatsApp", peopleCount = 4),
-            ChatNetworkLabel(networkName = "WhatsApp", peopleCount = null),
-            null,
-        )
-}
 
 @PreviewsDayNight
 @Composable

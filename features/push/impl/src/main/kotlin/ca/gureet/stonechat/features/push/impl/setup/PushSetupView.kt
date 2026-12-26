@@ -7,6 +7,7 @@
 
 package ca.gureet.stonechat.features.push.impl.setup
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import ca.gureet.stonechat.features.push.api.GatewayKind
 import ca.gureet.stonechat.features.push.api.PushStatus
 import ca.gureet.stonechat.features.push.impl.R
+import ca.gureet.stonechat.libraries.stonechatui.StonechatPillButton
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
@@ -41,7 +42,9 @@ import io.element.android.libraries.designsystem.theme.components.OutlinedButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.utils.OnLifecycleEvent
-import ca.gureet.stonechat.libraries.stonechatui.StonechatPillButton
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * M14: "Set up notifications". There is no mockup; it keeps to the look of the Networks login screens: Element's preference
@@ -94,7 +97,7 @@ fun PushSetupView(
                     StepAction(choice.name, "${StonechatPushTestTag.CHOOSE}-${choice.packageName}") {
                         state.eventSink(PushSetupEvent.ChooseDistributor(choice.packageName))
                     }
-                },
+                }.toImmutableList(),
             )
         } else {
             StepRow(
@@ -200,7 +203,7 @@ private fun StepRow(
     actionInProgress: Boolean = false,
     result: String? = null,
     note: String? = null,
-    extraActions: List<StepAction> = emptyList(),
+    extraActions: ImmutableList<StepAction> = persistentListOf(),
 ) {
     Row(
         modifier = Modifier

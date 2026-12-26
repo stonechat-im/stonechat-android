@@ -135,8 +135,11 @@ internal class CookieLoginCollector(
     fun onRedirect(url: String, allowedByPolicy: Boolean): Boolean = offer(CollectedFrom.REDIRECT_URL) { source ->
         // M15 audit (Neon 8): without its own regex, a source takes only an address on the login site, so a link to another
         // site (a privacy policy, a sign-in provider) the person happened to follow is not a "redirect".
-        val applies = source.type == CookieSourceType.REDIRECT_URL &&
-            (if (source.requestUrlRegex == null) allowedByPolicy && isOnLoginSite(url) else urlAllowed(source, url))
+        val applies = when {
+            source.type != CookieSourceType.REDIRECT_URL -> false
+            source.requestUrlRegex == null -> allowedByPolicy && isOnLoginSite(url)
+            else -> urlAllowed(source, url)
+        }
         url.takeIf { applies }
     }
 
@@ -185,8 +188,7 @@ internal class CookieLoginCollector(
     private fun offer(from: CollectedFrom, valueFor: (CookieSource) -> String?): Boolean {
         var changed = false
         for (field in step.fields) {
-            for (source in field.sources) {
-                if (!isCollectable(source)) continue
+            for (source in field.sources.filter { isCollectable(it) }) {
                 val value = valueFor(source) ?: continue
                 changed = put(field.id, value, from) || changed
             }
@@ -251,11 +253,8 @@ internal class CookieLoginCollector(
         fun parseCookieHeader(header: String): Map<String, String> {
             val result = LinkedHashMap<String, String>()
             for (part in header.split(';')) {
-                val eq = part.indexOf('=')
-                if (eq <= 0) continue
-                val name = part.substring(0, eq).trim()
-                if (name.isEmpty() || name in result) continue
-                result[name] = part.substring(eq + 1).trim()
+                val name = part.substringBefore('=', missingDelimiterValue = "").trim()
+                if (name.isNotEmpty() && name !in result) result[name] = part.substringAfter('=').trim()
             }
             return result
         }

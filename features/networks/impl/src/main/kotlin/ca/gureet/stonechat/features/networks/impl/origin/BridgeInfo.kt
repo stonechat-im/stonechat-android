@@ -167,16 +167,18 @@ internal fun cleanBridgeText(text: String): String {
     while (i < text.length && count < MAX_BRIDGE_TEXT_LENGTH) {
         val codePoint = text.codePointAt(i)
         i += Character.charCount(codePoint)
-        when (Character.getType(codePoint)) {
-            Character.CONTROL.toInt(), Character.FORMAT.toInt(), Character.SURROGATE.toInt(),
-            Character.UNASSIGNED.toInt(), Character.PRIVATE_USE.toInt(),
-            Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt() -> continue
-        }
-        if (count == 0 && isSpace(codePoint)) continue
+        if (isDropped(codePoint) || count == 0 && isSpace(codePoint)) continue
         out.appendCodePoint(codePoint)
         count++
     }
     return out.toString().trimEnd { isSpace(it.code) }
+}
+
+private fun isDropped(codePoint: Int): Boolean = when (Character.getType(codePoint)) {
+    Character.CONTROL.toInt(), Character.FORMAT.toInt(), Character.SURROGATE.toInt(),
+    Character.UNASSIGNED.toInt(), Character.PRIVATE_USE.toInt(),
+    Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt() -> true
+    else -> false
 }
 
 private fun isSpace(codePoint: Int): Boolean = Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)

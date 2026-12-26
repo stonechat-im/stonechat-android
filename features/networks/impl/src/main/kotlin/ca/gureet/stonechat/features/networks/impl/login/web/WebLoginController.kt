@@ -307,7 +307,8 @@ internal class WebLoginController(
         manager.setAcceptThirdPartyCookies(view, true)
 
         val pageOrigin = origin
-        if (pageOrigin != null && page.features.webMessageListener && (localStorageKeys.isNotEmpty() || canExtract)) {
+        val expectsMessages = localStorageKeys.isNotEmpty() || canExtract
+        if (pageOrigin != null && page.features.webMessageListener && expectsMessages) {
             WebViewCompat.addWebMessageListener(
                 view,
                 WebScripts.LISTENER_NAME,

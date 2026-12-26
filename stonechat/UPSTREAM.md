@@ -85,6 +85,20 @@ How GitHub shows them (checked through `gh api repos/gureetk/stonechat-android/a
 
 **After every upstream merge**, compare `.github/workflows/` with the list above. A workflow file that Element added since the last merge is enabled by default in the fork. Ask the owner to disable it and add it to the list.
 
+## Stonechat's own checks
+
+`.github/workflows/stonechat-checks.yml` ("Stonechat checks") runs on every pull request into `stonechat` and on every push to it. It does the part of Element's `quality.yml` and `tests.yml` that protects the edits:
+
+- **Code style.** `./gradlew ktlintCheck detekt` on the whole repository, with Element's settings. One finding fails it.
+- **Unit tests of every edited module**, Element's tests included. `stonechat/scripts/edited_modules.py` makes the list from the code (Stonechat's files and the `STONECHAT` marks), so a new module or a new edit is in it without a change to the workflow.
+
+ktlint also runs in a Claude workspace, without Gradle, and `--format` repairs most of what it finds. Before a push (the version is in `gradle/libs.versions.toml`):
+
+```
+curl -sSLo /tmp/ktlint.jar https://repo1.maven.org/maven2/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar
+git diff --name-only --diff-filter=d origin/stonechat -- '*.kt' '*.kts' | xargs java -jar /tmp/ktlint.jar --format --relative
+```
+
 ## How builders merge
 
 Builders squash-merge their own pull request once CI is green, with the title `MNN: <title>`, and open pull requests through the REST API (`gh pr create` does not work).
@@ -194,7 +208,7 @@ Every Element file that Stonechat changes. Each edit in the file is marked with 
 | `libraries/network/src/main/kotlin/io/element/android/libraries/network/interceptors/DynamicHttpLoggingInterceptor.kt` | Neon audit M14-1: the shared logging interceptor no longer has its level changed per request (a race between threads could log a push gateway request's body). It is `BODY` once, and a second interceptor at `HEADERS` serves the push gateway and binary requests. | M14 audit |
 | `libraries/network/build.gradle.kts` | Neon audit M14-1: unit tests (new test source set, `testCommonDependencies` and `libraries:preferences:test`). | M14 audit |
 | `features/lockscreen/impl/src/main/kotlin/io/element/android/features/lockscreen/impl/DefaultLockScreenService.kt` | Neon audit M13-1: registers `StonechatAutoLock.setLockNowListener`, which locks inside the activity's `onStart` when the time away has reached the setting. Four lines. | M13b audit |
-| `features/lockscreen/impl/src/main/kotlin/io/element/android/features/lockscreen/impl/unlock/activity/PinUnlockActivity.kt` | Neon audit M13-3 and M13-6: `FLAG_SECURE` on its window (not in debuggable builds, see the M13 log); it closes on "Unlocked" only once the start-up lock decision is made (after a process kill the initial value is "Unlocked"); an injected `StonechatAutoLock`. | M13b audit |
+| `features/lockscreen/impl/src/main/kotlin/io/element/android/features/lockscreen/impl/unlock/activity/PinUnlockActivity.kt` | Neon audit M13-3 and M13-6: `FLAG_SECURE` on its window (since A02 in every build); it closes on "Unlocked" only once the start-up lock decision is made (after a process kill the initial value is "Unlocked"); an injected `StonechatAutoLock`. | M13b audit |
 | `features/lockscreen/impl/src/main/AndroidManifest.xml` | Neon audit M13-6: `PinUnlockActivity` is `singleTop` and has `smallestScreenSize` in `configChanges`. | M13b audit |
 | `app/src/main/kotlin/io/element/android/x/MainActivity.kt` | Neon audit M13-2, M13-4 and M13-5: the content is wrapped in `StonechatLockGuard` (cover while locked or until the start-up decision, no semantics or focus under it); an intent that comes while locked or before the decision waits in `pendingIntent` and is handled after the unlock. | M13b audit |
 | `features/startchat/impl/src/main/kotlin/io/element/android/features/startchat/impl/root/StartChatView.kt`, `.../StartChatNode.kt` | Neon audit M13-10: `StartChatView` takes `showCreateRoom` and `showRoomDirectory` (default true, so Element's own view tests pass); `StartChatNode` passes `!StonechatHidden.*`. The view no longer reads `StonechatHidden`. | M13b audit |
@@ -203,6 +217,7 @@ Every Element file that Stonechat changes. Each edit in the file is marked with 
 | `features/messages/impl/src/main/kotlin/io/element/android/features/messages/impl/MessagesNode.kt`, `.../threads/ThreadedMessagesNode.kt` | Neon audit M13-7: `LocalStonechatCallsHidden provides StonechatHidden.ELEMENT_CALL` added to the existing `CompositionLocalProvider` (also in the rows above). | M13b audit |
 | `libraries/core/src/main/kotlin/ca/gureet/stonechat/core/StonechatHidden.kt` | Neon audit M13-7: the `ELEMENT_CALL` switch, read by the Stonechat no-op `ElementCallEntryPoint` and by the two message nodes. | M13b audit |
 | `features/privacy/impl/build.gradle.kts` | Neon audit M13-14: depends on `libraries:sessionStorage:api` (the sign-out listener); tests on `libraries:sessionStorage:test`. | M13b audit |
+| `libraries/preferences/impl/src/main/kotlin/io/element/android/libraries/preferences/impl/store/DefaultAppPreferencesStore.kt` | A02-5: `addHomeserverToHistory` saves through `editInBackground` (a new file in this Element module, `ca/gureet/stonechat/preferences/EditInBackground.kt`, with its test), or the app can freeze right after the first sign-in. One call, one comment, one import. Element has the same bug: take its fix when an update brings one. | A02 |
 
 M14's own code is in the new module `features/push/{api,impl,test}` (status, calculator, setup screen, Delivery card), `features/inbox` (the banner) and the Settings root of M13b; Element's `AndroidManifest.xml` was not edited (no `<queries>` entry was needed, see the M14 log).
 M13a restored `app/src/main/res/values/themes.xml` to Element's own file (the light parent, with `values-night` dark): its M6 edit is gone, so it is no longer in the ledger. The Appearance screen and the icon switch are in the new module `features/appearance`; the graphite icon is in `appicon/stonechat`.

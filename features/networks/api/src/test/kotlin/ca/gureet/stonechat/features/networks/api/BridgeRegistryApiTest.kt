@@ -48,6 +48,9 @@ class BridgeRegistryApiTest {
         assertThat(RefreshResult(DiscoveryOutcome.FOUND, invitesRemaining = 1).needsAnotherRefresh).isTrue()
         assertThat(RefreshResult(DiscoveryOutcome.FOUND, joinedRoomsUnavailable = true).needsAnotherRefresh).isTrue()
         assertThat(RefreshResult(DiscoveryOutcome.FOUND, spacesWaitingForRooms = 1).needsAnotherRefresh).isTrue()
+        assertThat(RefreshResult(DiscoveryOutcome.FOUND, bridgesNotAnswered = 1).needsAnotherRefresh).isTrue()
+        assertThat(RefreshResult(DiscoveryOutcome.COULD_NOT_ASK).needsAnotherRefresh).isTrue()
+        assertThat(RefreshResult(DiscoveryOutcome.NONE_PUBLISHED).needsAnotherRefresh).isFalse()
     }
 
     @Test

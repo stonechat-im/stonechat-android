@@ -8,7 +8,6 @@
 package ca.gureet.stonechat.features.networks.impl.start
 
 import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
-import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.api.RefreshResult
 import ca.gureet.stonechat.features.networks.impl.registry.LeftRoomMemory
 import ca.gureet.stonechat.features.networks.impl.registry.room
@@ -18,6 +17,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -29,17 +29,19 @@ class NetworksStartupTest {
     private val done = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1)
     private val pending = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1, spacesPending = 1)
     private val waitingForSpace = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1, loginsWithoutSpace = 1)
-    private val badge = NetworkBadge(networkId = "whatsapp", name = "WhatsApp", iconMxcUrl = null)
 
     private val leftEvents = MutableSharedFlow<RoomId>()
     private val leftRooms = LeftRoomMemory(file = null)
+    private val isInForeground = MutableStateFlow(false)
 
     private fun TestScope.aStartup(registry: FakeBridgeRegistry) = NetworksStartup(
         registry = registry,
         leftRooms = leftRooms,
         leftRoomEvents = leftEvents,
+        isInForeground = isInForeground,
         scope = backgroundScope,
-        config = StartupConfig(retryDelaysMs = listOf(100, 200, 300), newChatsDebounceMs = 50),
+        nowMs = { testScheduler.currentTime },
+        config = StartupConfig(retryDelaysMs = listOf(100, 200, 300), newChatsDebounceMs = 50, askAgainAfterMs = 100_000),
     )
 
     @Test
@@ -97,16 +99,71 @@ class NetworksStartupTest {
 
     @Test
     fun `new bridge chats lead to a membership pass, after a quiet moment`() = runTest {
-        val registry = FakeBridgeRegistry(roomBadges = mapOf(room(1) to badge), refreshResult = { done })
+        val registry = FakeBridgeRegistry(bridgeRoomIds = setOf(room(1)), refreshResult = { done })
         aStartup(registry).start()
         runCurrent()
         assertThat(registry.membershipRefreshCount).isEqualTo(0)
-        registry.roomBadges.value = mapOf(room(1) to badge, room(2) to badge)
+        registry.bridgeRoomIds.value = setOf(room(1), room(2))
         runCurrent()
-        registry.roomBadges.value = mapOf(room(1) to badge, room(2) to badge, room(3) to badge)
+        registry.bridgeRoomIds.value = setOf(room(1), room(2), room(3))
         runCurrent()
         advanceTimeBy(51)
         assertThat(registry.membershipRefreshCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `A02-3 - a bridge that did not answer, and a server that could not be asked, are asked again`() = runTest {
+        val notAnswered = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1, bridgesNotAnswered = 1)
+        for (result in listOf(notAnswered, RefreshResult(discovery = DiscoveryOutcome.COULD_NOT_ASK))) {
+            var calls = 0
+            val registry = FakeBridgeRegistry(refreshResult = { if (++calls <= 2) result else done })
+            aStartup(registry).start()
+            advanceTimeBy(10_000)
+            assertThat(registry.refreshCount).isEqualTo(3)
+            assertThat(registry.membershipRefreshCount).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `A02-1 - the bridges are asked again when the app comes back, not more often than the interval`() = runTest {
+        val registry = FakeBridgeRegistry(refreshResult = { done })
+        aStartup(registry).start()
+        advanceTimeBy(1_000_000)
+        assertThat(registry.refreshCount).isEqualTo(1)
+
+        isInForeground.value = true
+        runCurrent()
+        assertThat(registry.refreshCount).isEqualTo(2)
+        // Away and back at once, a few times.
+        repeat(5) {
+            isInForeground.value = false
+            advanceTimeBy(1_000)
+            isInForeground.value = true
+            advanceTimeBy(1_000)
+        }
+        assertThat(registry.refreshCount).isEqualTo(2)
+        // An app that stays open asks too.
+        advanceTimeBy(100_000)
+        assertThat(registry.refreshCount).isEqualTo(3)
+        advanceTimeBy(100_000)
+        assertThat(registry.refreshCount).isEqualTo(4)
+    }
+
+    @Test
+    fun `A02-1 - asking again does not repeat retries that ran out on the same thing`() = runTest {
+        var result = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 2, bridgesNotAnswered = 1)
+        val registry = FakeBridgeRegistry(refreshResult = { result })
+        isInForeground.value = true
+        aStartup(registry).start()
+        advanceTimeBy(10_000)
+        // The first refresh and its three retries.
+        assertThat(registry.refreshCount).isEqualTo(4)
+        advanceTimeBy(100_000)
+        assertThat(registry.refreshCount).isEqualTo(5)
+        // Something else is missing now: that gets its retries.
+        result = result.copy(bridgesNotAnswered = 2)
+        advanceTimeBy(100_000)
+        assertThat(registry.refreshCount).isEqualTo(9)
     }
 
     @Test

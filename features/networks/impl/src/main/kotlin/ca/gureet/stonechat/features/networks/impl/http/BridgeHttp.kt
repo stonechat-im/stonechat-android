@@ -64,8 +64,10 @@ internal fun deriveWaitHttpClient(bridgeClient: OkHttpClient, waitSeconds: Long 
         .build()
 }
 
-/** An HTTP status and the answer's body, read in full. The body can hold login secrets, so its text form leaves it out. */
-/** [retryAfter] is the `Retry-After` header, as sent (M7: the homeserver state client reads it on a 429). */
+/**
+ * An HTTP status and the answer's body, read in full. The body can hold login secrets, so its text form leaves it out.
+ * [retryAfter] is the `Retry-After` header, as sent (the homeserver state client reads it on a 429).
+ */
 internal data class HttpAnswer(val code: Int, val body: String, val retryAfter: String? = null) {
     override fun toString() = "HttpAnswer(code=$code, body=<${body.length} chars>)"
 }

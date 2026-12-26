@@ -115,8 +115,9 @@ class DefaultLockScreenService(
                 lockJob?.cancel()
                 when (event) {
                     is AutoLockEvent.Left -> lockJob = lockIfNeeded(gracePeriod = stonechatAutoLock.onAppBackgrounded(event.at))
-                    is AutoLockEvent.Returned -> if (stonechatAutoLock.shouldLockOnReturn(event.at) && (isPinSetupNow.value ?: isPinSetup().first())) {
-                        _lockState.value = LockScreenLockState.Locked
+                    is AutoLockEvent.Returned -> if (stonechatAutoLock.shouldLockOnReturn(event.at)) {
+                        val hasPin = isPinSetupNow.value ?: isPinSetup().first()
+                        if (hasPin) _lockState.value = LockScreenLockState.Locked
                     }
                 }
             }
