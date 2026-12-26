@@ -13,8 +13,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.SubcomposeLayoutState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -58,19 +61,41 @@ class SwipeToReadRowTest : RobolectricTest() {
         assertThat(swipes).isEqualTo(1)
         onNodeWithText(activity!!.getString(R.string.stonechat_inbox_swipe_read)).assertDoesNotExist()
     }
+
+    // A lazy list composes rows ahead of time, and stops part way through a row when the frame is short of time.
+    @Test
+    fun `a row can be composed ahead in pausable steps`() = runAndroidComposeUiTest<ComponentActivity> {
+        val layoutState = SubcomposeLayoutState()
+        setSafeContent {
+            SubcomposeLayout(layoutState) { layout(0, 0) {} }
+        }
+        runOnIdle {
+            val precomposition = layoutState.createPausedPrecomposition(Unit) { SwipeRow() }
+            // Asks to pause at every chance.
+            while (!precomposition.isComplete) {
+                precomposition.resume { true }
+            }
+            precomposition.apply()
+        }
+    }
 }
 
 /** A row with something to mark as read, so its background says "Read". */
 private fun AndroidComposeUiTest<ComponentActivity>.setSwipeRow(onSwipe: () -> Unit = {}) {
-    val row = previewRowsCommon().first().copy(hasNewContent = true)
     setSafeContent {
-        SwipeToReadRow(row = row, onSwipe = onSwipe) {
-            Box(
-                modifier = Modifier
-                    .testTag(ROW_CONTENT)
-                    .fillMaxWidth()
-                    .height(INBOX_ROW_HEIGHT),
-            )
-        }
+        SwipeRow(onSwipe = onSwipe)
+    }
+}
+
+@Composable
+private fun SwipeRow(onSwipe: () -> Unit = {}) {
+    val row = previewRowsCommon().first().copy(hasNewContent = true)
+    SwipeToReadRow(row = row, onSwipe = onSwipe) {
+        Box(
+            modifier = Modifier
+                .testTag(ROW_CONTENT)
+                .fillMaxWidth()
+                .height(INBOX_ROW_HEIGHT),
+        )
     }
 }
