@@ -178,7 +178,9 @@ class InboxSearchPresenterTest {
             advanceTimeBy(SEARCH_DEBOUNCE_MS.milliseconds + 100.milliseconds)
             assertThat(expectMostRecentItem().results).isEqualTo(InboxSearchResults.Loading)
             // The list sends again (a new, still empty list): well before the wait would have ended.
-            summaries.value = listOf(aRoomSummary(roomId = roomId(1), name = "Not a match", currentUserMembership = CurrentUserMembership.INVITED, inviter = aRoomMember()))
+            summaries.value = listOf(
+                aRoomSummary(roomId = roomId(1), name = "Not a match", currentUserMembership = CurrentUserMembership.INVITED, inviter = aRoomMember()),
+            )
             val state = consumeItemsUntilPredicate { it.results == InboxSearchResults.Rows(persistentListOf()) }.last()
             assertThat(state.results).isEqualTo(InboxSearchResults.Rows(persistentListOf()))
             cancelAndIgnoreRemainingEvents()

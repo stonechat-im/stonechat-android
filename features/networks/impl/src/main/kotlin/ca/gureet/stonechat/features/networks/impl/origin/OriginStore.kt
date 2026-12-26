@@ -28,6 +28,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 
 internal const val ORIGINS_FILE_NAME = "stonechat-origins.json"
+
 /** Version 2 (M7 audit fixes) keeps every trusted candidate of a room; a version 1 file is dropped and rebuilt. */
 internal const val ORIGINS_FILE_VERSION = 2
 internal const val ORIGINS_MAX_FILE_BYTES = 1024L * 1024L
@@ -167,7 +168,13 @@ private fun estimatedBytes(roomId: RoomId, check: OriginCheck): Long {
 }
 
 /** At most 3 bytes for a char: a surrogate pair (two chars) is 4 bytes in UTF-8, so this never counts too few. */
-private fun utf8Bytes(text: String): Long = text.sumOf { c -> if (c.code < 0x80) 1L else if (c.code < 0x800) 2L else 3L }
+private fun utf8Bytes(text: String): Long = text.sumOf { c ->
+    when {
+        c.code < 0x80 -> 1L
+        c.code < 0x800 -> 2L
+        else -> 3L
+    }
+}
 
 @Serializable
 internal data class OriginsFileDto(

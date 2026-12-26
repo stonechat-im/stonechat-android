@@ -114,7 +114,7 @@ class OriginStoreTest {
                         {"protocol":"y","bot":"bad","sender":"bad"}]},
               {"room":"!room2:example.org","checked":1,"expires":2,"found":[{"protocol":"x","bot":"bad","sender":"bad"}]},
               {"room":"not a room","checked":1,"expires":2}
-            ]}"""
+            ]}""".trimIndent()
         )
         val store = aStore()
         assertThat(store.check(room(1))?.candidates?.map { it.protocolId }).containsExactly("whatsapp")

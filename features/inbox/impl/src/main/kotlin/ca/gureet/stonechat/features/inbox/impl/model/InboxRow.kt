@@ -37,8 +37,10 @@ data class InboxRow(
     val inviteSender: InviteSender?,
     /** What the shared accept and decline flow needs. Only for [InboxRowKind.INVITE]. */
     val inviteData: InviteData?,
-    // M7: what the hide rules need (InboxHideRules), copied from RoomInfo by the factory.
-    /** The room is direct (`m.direct`, or an invite marked `is_direct`). */
+    /**
+     * The room is direct (`m.direct`, or an invite marked `is_direct`). This and the two below are what the hide rules need
+     * (InboxHideRules), copied from RoomInfo by the factory.
+     */
     val isDirect: Boolean = false,
     /** The room's own `m.room.name`, or null when it has none ([name] is then computed). */
     val rawName: String? = null,

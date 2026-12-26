@@ -12,24 +12,6 @@ import ca.gureet.stonechat.features.networks.impl.client.CookieSourceType
 import ca.gureet.stonechat.features.networks.impl.client.LoginStep
 import ca.gureet.stonechat.features.networks.impl.login.WebRefusalReason
 
-/**
- * M15: what the installed web view can do (brief, decision 6). Asked with `WebViewFeature.isFeatureSupported` on the
- * phone; [ALL] in tests and previews.
- */
-internal data class WebFeatures(
-    /** `WEB_MESSAGE_LISTENER`: needed for local storage and `extract_js`. */
-    val webMessageListener: Boolean,
-    /** `DOCUMENT_START_SCRIPT`: needed for `init_js`. */
-    val documentStartScript: Boolean,
-    /** `MULTI_PROFILE`: the login runs in its own profile; without it, all web view data is wiped before and after. */
-    val multiProfile: Boolean,
-) {
-    companion object {
-        val ALL = WebFeatures(webMessageListener = true, documentStartScript = true, multiProfile = true)
-        val NONE = WebFeatures(webMessageListener = false, documentStartScript = false, multiProfile = false)
-    }
-}
-
 /** Whether Stonechat can read a value from this source with the web view it has. */
 internal fun CookieSource.isCollectable(features: WebFeatures): Boolean = when (type) {
     CookieSourceType.COOKIE, CookieSourceType.REQUEST_HEADER, CookieSourceType.REDIRECT_URL -> true

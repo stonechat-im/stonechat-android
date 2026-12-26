@@ -126,8 +126,19 @@ class GoRegexTest {
             assertThat(GoRegex.compile(pattern)).isNull()
         }
         // Repetition that is not nested, or a group repeated at most once, is fine.
-        for (pattern in listOf("^[0-9]+:[A-Za-z0-9_-]+$", "^https://(www\\.)?example\\.org/", "(ab)+", "(a|b)?c", "a{2,5}b*", "[(a+)+]x", "\\(a+\\)+",
-            "(?i)c_user", "(?:abc){3}", "\\Q(a+)+\\E")) {
+        val harmless = listOf(
+            "^[0-9]+:[A-Za-z0-9_-]+$",
+            "^https://(www\\.)?example\\.org/",
+            "(ab)+",
+            "(a|b)?c",
+            "a{2,5}b*",
+            "[(a+)+]x",
+            "\\(a+\\)+",
+            "(?i)c_user",
+            "(?:abc){3}",
+            "\\Q(a+)+\\E",
+        )
+        for (pattern in harmless) {
             assertThat(GoRegex.hasNestedRepetition(pattern)).isFalse()
             assertThat(GoRegex.compile(pattern)).isNotNull()
         }
@@ -167,7 +178,10 @@ class GoRegexTest {
         }
         // Not started at all, and not blamed on any pattern (S7): LATE, so a pattern is not given up for good by it.
         var ran = false
-        assertThat(GoRegex.runWithTimeout(1_000) { ran = true; true }).isEqualTo(GoRegex.Match.LATE)
+        assertThat(GoRegex.runWithTimeout(1_000) {
+            ran = true
+            true
+        }).isEqualTo(GoRegex.Match.LATE)
         assertThat(ran).isFalse()
         release.countDown()
         waitFor { GoRegex.stuckMatches() == 0 }
@@ -187,7 +201,10 @@ class GoRegexTest {
     fun `M15 audit S7 a run still queued when the wait ends is late, never runs, and counts nothing`() {
         var ran = false
         withBlockedRegexExecutor {
-            assertThat(GoRegex.runWithTimeout(20) { ran = true; true }).isEqualTo(GoRegex.Match.LATE)
+            assertThat(GoRegex.runWithTimeout(20) {
+                ran = true
+                true
+            }).isEqualTo(GoRegex.Match.LATE)
             assertThat(GoRegex.stuckMatches()).isEqualTo(0)
         }
         assertThat(ran).isFalse()

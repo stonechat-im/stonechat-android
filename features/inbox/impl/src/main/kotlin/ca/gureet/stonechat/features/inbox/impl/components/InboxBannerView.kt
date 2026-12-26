@@ -35,8 +35,10 @@ internal fun InboxBannerView(
     onActionClick: (InboxBanner) -> Unit,
     onDismissClick: (InboxBanner) -> Unit,
     modifier: Modifier = Modifier,
+    // For the signed-out banner: the network's name.
+    signedOutNetwork: String? = null,
 ) {
-    val texts = banner.texts()
+    val texts = banner.texts(signedOutNetwork.orEmpty())
     Announcement(
         modifier = modifier
             .stonechatInboxTestTag(StonechatInboxTestTag.BANNER)
@@ -57,7 +59,7 @@ internal fun InboxBannerView(
 private data class BannerTexts(val title: String, val description: String?, val action: String?)
 
 @Composable
-private fun InboxBanner.texts(): BannerTexts = when (this) {
+private fun InboxBanner.texts(signedOutNetwork: String): BannerTexts = when (this) {
     InboxBanner.OFFLINE -> BannerTexts(
         title = stringResource(R.string.stonechat_inbox_banner_offline_title),
         description = stringResource(R.string.stonechat_inbox_banner_offline_description),
@@ -98,15 +100,25 @@ private fun InboxBanner.texts(): BannerTexts = when (this) {
         description = stringResource(R.string.stonechat_inbox_banner_push_gone_description),
         action = stringResource(R.string.stonechat_inbox_banner_push_action),
     )
+    InboxBanner.PUSH_FAILED -> BannerTexts(
+        title = stringResource(R.string.stonechat_inbox_banner_push_failed_title),
+        description = stringResource(R.string.stonechat_inbox_banner_push_failed_description),
+        action = stringResource(R.string.stonechat_inbox_banner_push_action),
+    )
+    InboxBanner.NETWORK_SIGNED_OUT -> BannerTexts(
+        title = stringResource(R.string.stonechat_inbox_banner_signed_out_title, signedOutNetwork),
+        description = stringResource(R.string.stonechat_inbox_banner_signed_out_description),
+        action = stringResource(R.string.stonechat_inbox_banner_signed_out_action),
+    )
 }
 
 internal class InboxBannerProvider : PreviewParameterProvider<InboxBanner> {
     override val values: Sequence<InboxBanner> = InboxBanner.entries.asSequence()
 }
 
-/** One image per banner: 0 offline, 1 confirm the recovery key, 2 set up recovery, 3 full screen intent, 4 battery, 5 to 7 push (M14). */
+/** One image per banner: 0 offline, 1 confirm the recovery key, 2 set up recovery, 3 full screen intent, 4 battery, 5 to 8 push, 9 signed out. */
 @PreviewsDayNight
 @Composable
 internal fun InboxBannerViewPreview(@PreviewParameter(InboxBannerProvider::class) banner: InboxBanner) = ElementPreview {
-    InboxBannerView(banner = banner, onActionClick = {}, onDismissClick = {})
+    InboxBannerView(banner = banner, onActionClick = {}, onDismissClick = {}, signedOutNetwork = "WhatsApp")
 }

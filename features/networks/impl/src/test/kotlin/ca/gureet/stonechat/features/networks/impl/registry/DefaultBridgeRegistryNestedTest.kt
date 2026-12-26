@@ -89,6 +89,29 @@ class DefaultBridgeRegistryNestedTest {
     }
 
     @Test
+    fun `A02-4 - the bridge's rooms include a community and its chats, but not the rooms of someone else's space`() = runTest {
+        directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Success(aWhoami())
+        val spoof = RoomId("!spoof:example.org")
+        joined(listOf(A_SPACE_ID, community, spoof, room(1), room(2), room(5)))
+        gateway.notSpaces += room(1)
+        botSpace(community, listOf(room(2)))
+        gateway.spaces += spoof
+        gateway.creatorsOf[spoof] = setOf(outsider)
+        val registry = createRegistry()
+        val spaces = listOf(SpaceRooms(A_SPACE_ID, listOf(room(1), community, spoof)), SpaceRooms(spoof, listOf(room(5))))
+        gateway.filters.emit(spaces + SpaceRooms(community, listOf(room(2))))
+        runCurrent()
+        registry.refresh()
+        assertThat(registry.bridgeRoomIds.value).containsExactly(room(1), community, spoof, room(2))
+        // The bridge makes a chat in the community: no badge changes, the rooms do.
+        val badges = registry.roomBadges.value
+        gateway.filters.emit(spaces + SpaceRooms(community, listOf(room(2), room(3))))
+        runCurrent()
+        assertThat(registry.roomBadges.value).isEqualTo(badges)
+        assertThat(registry.bridgeRoomIds.value).containsExactly(room(1), community, spoof, room(2), room(3))
+    }
+
+    @Test
     fun `a nested space the bot did not make is not followed`() = runTest {
         directory.whoamiResults[A_BRIDGE_URL] = BridgeResult.Success(aWhoami())
         val spoof = RoomId("!spoof:example.org")

@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import ca.gureet.stonechat.preferences.editInBackground
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import io.element.android.libraries.core.meta.BuildMeta
@@ -194,7 +195,8 @@ class DefaultAppPreferencesStore(
     override suspend fun addHomeserverToHistory(url: String) {
         val normalized = url.trim().lowercase()
         if (normalized.isEmpty()) return
-        store.edit { prefs ->
+        // STONECHAT: in the background, or the app can freeze right after the first sign-in (see editInBackground).
+        store.editInBackground { prefs ->
             val updated = (listOf(normalized) + prefs.readHomeserverHistory().filter { it != normalized })
                 .take(MAX_HOMESERVER_HISTORY_SIZE)
             prefs[homeserverHistoryKey] = updated.joinToString(HOMESERVER_HISTORY_DELIMITER)

@@ -13,6 +13,7 @@ import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
 import ca.gureet.stonechat.features.networks.impl.manual.MANUAL_BRIDGES_FILE_NAME
 import ca.gureet.stonechat.features.networks.impl.manual.ManualBridges
 import ca.gureet.stonechat.features.networks.impl.manual.ManualBridgesFileDto
+import ca.gureet.stonechat.features.networks.impl.origin.DefaultRoomOrigins
 import ca.gureet.stonechat.features.networks.impl.persist.SmallJsonFile
 import ca.gureet.stonechat.features.networks.impl.registry.DefaultBridgeRegistry
 import ca.gureet.stonechat.features.networks.impl.registry.LEFT_ROOMS_FILE_NAME
@@ -24,7 +25,6 @@ import ca.gureet.stonechat.features.networks.impl.sdk.createBridgeRegistry
 import ca.gureet.stonechat.features.networks.impl.sdk.createDeviceKeysReader
 import ca.gureet.stonechat.features.networks.impl.sdk.createProvisioningClient
 import ca.gureet.stonechat.features.networks.impl.sdk.createRoomOrigins
-import ca.gureet.stonechat.features.networks.impl.origin.DefaultRoomOrigins
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers

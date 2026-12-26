@@ -27,8 +27,6 @@ import ca.gureet.stonechat.features.inbox.impl.datasource.InboxRequestsDataSourc
 import ca.gureet.stonechat.features.inbox.impl.datasource.toInboxNetwork
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanner
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanners
-import ca.gureet.stonechat.features.push.api.PushBanner
-import ca.gureet.stonechat.features.push.api.PushStatusService
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChip
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChipSelection
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChips
@@ -36,7 +34,10 @@ import ca.gureet.stonechat.features.inbox.impl.model.InboxFilters
 import ca.gureet.stonechat.features.inbox.impl.model.InboxRow
 import ca.gureet.stonechat.features.inbox.impl.search.InboxSearchPresenter
 import ca.gureet.stonechat.features.inbox.impl.search.InboxSearchResults
+import ca.gureet.stonechat.features.networks.api.NetworksSummary
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
+import ca.gureet.stonechat.features.push.api.PushBanner
+import ca.gureet.stonechat.features.push.api.PushStatusService
 import dev.zacsweers.metro.Inject
 import io.element.android.features.invite.api.SeenInvitesStore
 import io.element.android.features.leaveroom.api.LeaveRoomEvent
@@ -90,6 +91,8 @@ class InboxPresenter(
     private val searchPresenter: InboxSearchPresenter,
     private val roomActions: InboxRoomActions,
     private val leaveRoomPresenter: Presenter<LeaveRoomState>,
+    // The banner for a network that signed the user out.
+    private val networksSummary: NetworksSummary,
     // M14: the push banner.
     private val pushStatusService: PushStatusService,
     // The favourites' size and how many show, set on the Appearance screen.
@@ -192,6 +195,13 @@ class InboxPresenter(
         LaunchedEffect(pushBanner) {
             if (pushBanner == null) dismissedPushBanner = null
         }
+        // One network at a time. Closing its banner lasts for the session, unless the user was signed in again in between.
+        val signedOutNetworks by remember { networksSummary.signedOutNetworks() }.collectAsState(initial = emptyList())
+        var closedSignedOutNetworks by rememberSaveable { mutableStateOf(emptyList<String>()) }
+        LaunchedEffect(signedOutNetworks) {
+            closedSignedOutNetworks = closedSignedOutNetworks.filter { it in signedOutNetworks }
+        }
+        val signedOutNetwork = signedOutNetworks.firstOrNull { it !in closedSignedOutNetworks }
         val banner = InboxBanners.pick(
             isOnline = isOnline,
             recoveryState = recoveryState,
@@ -199,6 +209,7 @@ class InboxPresenter(
             showFullScreenIntentBanner = fullScreenIntentPermissionsState.shouldDisplayBanner,
             showBatteryOptimizationBanner = batteryOptimizationState.shouldDisplayBanner,
             pushBanner = pushBanner?.takeUnless { it.name == dismissedPushBanner },
+            networkSignedOut = signedOutNetwork != null,
         )
 
         // M7: the long-press sheet. M8a: also from the favourites grid.
@@ -257,7 +268,7 @@ class InboxPresenter(
             }
         }
         val content = when {
-            selection.isAll && requests == null && (noRoomsOnServer || (maybeNoChats && noChatsConfirmed)) -> InboxContent.Empty
+            selection.isAll && requests == null && (noRoomsOnServer || maybeNoChats && noChatsConfirmed) -> InboxContent.Empty
             loadingState == RoomList.LoadingState.NotLoaded -> InboxContent.Loading
             else -> rows?.let { InboxContent.Rows(it) } ?: InboxContent.Loading
         }
@@ -298,7 +309,9 @@ class InboxPresenter(
                         InboxBanner.BATTERY_OPTIMIZATION -> batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
                         InboxBanner.PUSH_NOT_SET_UP,
                         InboxBanner.PUSH_NOTIFICATIONS_OFF,
-                        InboxBanner.PUSH_DISTRIBUTOR_GONE -> dismissedPushBanner = pushBanner?.name
+                        InboxBanner.PUSH_DISTRIBUTOR_GONE,
+                        InboxBanner.PUSH_FAILED -> dismissedPushBanner = pushBanner?.name
+                        InboxBanner.NETWORK_SIGNED_OUT -> closedSignedOutNetworks += listOfNotNull(signedOutNetwork)
                     }
                 }
                 is InboxEvent.BannerAction -> when (event.banner) {
@@ -308,10 +321,13 @@ class InboxPresenter(
                     InboxBanner.OFFLINE,
                     InboxBanner.CONFIRM_RECOVERY_KEY,
                     InboxBanner.SET_UP_RECOVERY,
+                    // The signed-out banner opens Networks from the view.
+                    InboxBanner.NETWORK_SIGNED_OUT,
                     // M14: the push banners open the setup screen from the view.
                     InboxBanner.PUSH_NOT_SET_UP,
                     InboxBanner.PUSH_NOTIFICATIONS_OFF,
-                    InboxBanner.PUSH_DISTRIBUTOR_GONE -> Unit
+                    InboxBanner.PUSH_DISTRIBUTOR_GONE,
+                    InboxBanner.PUSH_FAILED -> Unit
                 }
                 is InboxEvent.MarkAsRead -> {
                     menuRoomId = null
@@ -350,6 +366,7 @@ class InboxPresenter(
             chips = chips,
             rowMenu = rowMenu,
             banner = banner,
+            signedOutNetwork = signedOutNetwork,
             requests = requests,
             favourites = favourites,
             favouritesSize = favouritesDisplay?.size ?: FavouritesSize.Automatic,

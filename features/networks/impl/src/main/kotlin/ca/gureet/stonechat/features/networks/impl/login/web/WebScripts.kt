@@ -119,7 +119,7 @@ internal object WebScripts {
             "extract_failed" -> Kind.EXTRACT_FAILED
             else -> return null
         }
-        val values = (obj["values"] as? JsonObject) ?: return null
+        val values = obj["values"] as? JsonObject ?: return null
         val strings = values.mapNotNull { (key, value) ->
             val primitive = value as? JsonPrimitive ?: return@mapNotNull null
             if (!primitive.isString) return@mapNotNull null
@@ -159,7 +159,7 @@ internal object WebScripts {
         if (UrlPolicy.check(url, isDebug) !is UrlPolicy.Decision.Allowed) return null
         // M15 audit (Neon 13): a `__Host-` cookie must not carry a `Domain` attribute (Chromium rejects it), and a cookie for the
         // login host itself, written without a leading dot, is host-only.
-        val hostOnly = cookie.name.startsWith("__Host-") || (!cookie.domain.trim().startsWith(".") && domain == site.host)
+        val hostOnly = cookie.name.startsWith("__Host-") || !cookie.domain.trim().startsWith(".") && domain == site.host
         val text = buildString {
             append(cookie.name).append('=').append(cookie.value)
             if (!isRigHost && !hostOnly) append("; Domain=").append(domain)
@@ -171,7 +171,7 @@ internal object WebScripts {
     }
 
     private fun String.isSafeCookieText(allowEquals: Boolean) = none {
-        it == ';' || it < ' ' || it == '\u007f' || (!allowEquals && it == '=')
+        it == ';' || it < ' ' || it == '\u007f' || !allowEquals && it == '='
     }
 }
 
@@ -193,16 +193,14 @@ internal object UserAgents {
 
     fun choose(hints: List<String>, bridgeUserAgent: String?, webViewUserAgent: String): Pair<Choice, String> {
         if ("native" in hints) return Choice.NATIVE to webViewUserAgent
-        if (bridgeUserAgent != null && bridgeUserAgent.isNotBlank() && bridgeUserAgent.length < MAX_BRIDGE_USER_AGENT &&
-            bridgeUserAgent.none { it < ' ' || it == '\u007f' }
-        ) {
-            return Choice.BRIDGE to bridgeUserAgent
-        }
+        if (bridgeUserAgent != null && bridgeUserAgent.isUsableUserAgent()) return Choice.BRIDGE to bridgeUserAgent
         if ("desktop" in hints) {
             desktop(webViewUserAgent)?.let { return Choice.DESKTOP to it }
         }
         return Choice.NATIVE to webViewUserAgent
     }
+
+    private fun String.isUsableUserAgent() = isNotBlank() && length < MAX_BRIDGE_USER_AGENT && none { it < ' ' || it == '\u007f' }
 
     /** A desktop Chrome user agent of the same Chrome version, or null when [webViewUserAgent] names none. */
     fun desktop(webViewUserAgent: String): String? {

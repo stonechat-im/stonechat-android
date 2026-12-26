@@ -24,7 +24,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import timber.log.Timber
 import java.io.IOException
@@ -341,7 +340,8 @@ internal class ProvisioningClient(
             }
             // A proxy in front of the bridge may give up on a long wait before the bridge does (nginx at 60 s,
             // Cloudflare at 100 s). For a wait, that is a timeout: call again with the same step.
-            if (wait && error?.errcode == null && (status == 408 || status == 504)) return BridgeResult.Failure(BridgeError.TimedOut)
+            val isGatewayTimeout = status == 408 || status == 504
+            if (wait && error?.errcode == null && isGatewayTimeout) return BridgeResult.Failure(BridgeError.TimedOut)
             return BridgeResult.Failure(mapBridgeError(status, error))
         }
     }

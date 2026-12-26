@@ -22,6 +22,8 @@ import io.element.android.libraries.permissions.api.localnetwork.LocalNetworkPer
 @Composable
 fun LoggedInView(
     state: LoggedInState,
+    // STONECHAT (M14): unused since the dialog below is gone. It stays, so that Element's callers need no edit.
+    @Suppress("UnusedParameter")
     navigateToNotificationTroubleshoot: () -> Unit,
     modifier: Modifier = Modifier
 ) {

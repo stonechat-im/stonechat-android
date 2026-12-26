@@ -66,7 +66,7 @@ enum class PushProblem {
 
     /**
      * "Never use the public gateway" refused a registration, but the pusher registered earlier could not be removed from the
-     * homeserver (offline, for example), so pushes may still go through the public gateway. The next start tries again.
+     * homeserver (offline, for example), so pushes may still go through the public gateway. It is tried again by itself.
      */
     EarlierPusherNotRemoved,
 
@@ -88,4 +88,7 @@ enum class PushBanner {
 
     /** "Your notification app is gone". */
     DistributorGone,
+
+    /** "Notifications are not working": registering keeps failing, on the homeserver or on the push server. */
+    Failed,
 }

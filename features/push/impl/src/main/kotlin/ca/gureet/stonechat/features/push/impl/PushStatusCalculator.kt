@@ -27,6 +27,23 @@ enum class RegistrationFailureKind {
 
     /** A registration was refused, and the pusher registered earlier could not be removed. */
     EarlierPusherNotRemoved,
+    ;
+
+    /**
+     * Whether trying again by itself can help: a server or the connection was the problem. The others wait for the user, who has
+     * to verify the session, or install or choose a push app.
+     */
+    val isWorthRetrying: Boolean
+        get() = when (this) {
+            HomeserverRejected,
+            GatewayUnreachable,
+            NoOwnGateway,
+            Unknown,
+            EarlierPusherNotRemoved -> true
+            NoDistributors,
+            NotVerified,
+            DistributorChoiceNeeded -> false
+        }
 }
 
 /** M14: what is read from the phone and from Element's push stores. */
@@ -108,17 +125,24 @@ object PushStatusCalculator {
     }
 
     /**
-     * The inbox banner: "not set up", "notifications are off" and "your notification app is gone", once the session is verified
-     * and unless the user chose "Not now" on the setup screen. Other problems show in Settings only.
+     * The inbox banner, for every status without notifications that is not the user's own choice, once the session is verified and
+     * unless the user chose "Not now" on the setup screen. A registration that fails is tried again within seconds, so its banner
+     * waits until it [failedAgain]. An earlier pusher that could not be removed shows in Settings only: notifications still arrive.
      */
-    fun banner(status: PushStatus, verified: Boolean?, notNow: Boolean): PushBanner? {
+    fun banner(status: PushStatus, verified: Boolean?, notNow: Boolean, failedAgain: Boolean = false): PushBanner? {
         if (verified != true || notNow) return null
         return when (status) {
             PushStatus.NotSetUp -> PushBanner.NotSetUp
             is PushStatus.Problem -> when (status.reason) {
                 PushProblem.PermissionDenied -> PushBanner.NotificationsOff
                 PushProblem.DistributorRemoved -> PushBanner.DistributorGone
-                else -> null
+                PushProblem.HomeserverRejected,
+                PushProblem.GatewayUnreachable,
+                PushProblem.NoOwnGateway,
+                PushProblem.Unknown -> PushBanner.Failed.takeIf { failedAgain }
+                PushProblem.NotVerified,
+                PushProblem.EarlierPusherNotRemoved,
+                PushProblem.NotificationsPaused -> null
             }
             is PushStatus.Active,
             PushStatus.Registering -> null

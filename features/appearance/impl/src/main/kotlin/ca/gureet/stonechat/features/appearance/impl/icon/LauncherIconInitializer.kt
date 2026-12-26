@@ -9,6 +9,7 @@ package ca.gureet.stonechat.features.appearance.impl.icon
 
 import android.content.Context
 import androidx.startup.Initializer
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import timber.log.Timber
 
 /**
@@ -18,7 +19,7 @@ import timber.log.Timber
  */
 class LauncherIconInitializer : Initializer<Unit> {
     override fun create(context: Context) {
-        runCatching {
+        runCatchingExceptions {
             val setting = LauncherIconStore(context).get()
             if (LauncherIconSwitcher(AndroidLauncherComponents(context)).ensureMatches(setting)) {
                 Timber.i("Launcher icon aliases set again to match the setting $setting")

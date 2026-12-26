@@ -155,14 +155,20 @@ data class RefreshResult(
     val loginsWithoutSpace: Int = 0,
     /** Rooms of joined bridge spaces whose invite sync has not delivered yet (no membership, or no inviter yet). */
     val chatsWaitingForInvite: Int = 0,
+    /** Bridges that gave no usable answer when they were last asked in this run. A bridge that refused the user is not counted. */
+    val bridgesNotAnswered: Int = 0,
 ) {
     /**
      * True when calling [BridgeRegistry.refresh] again soon may make progress. Some causes (a space sync never
      * delivers) may not clear on their own, so callers must limit how often and how many times they retry.
      */
     val needsAnotherRefresh: Boolean
-        get() = spacesJoined > 0 || spacesPending > 0 || invitesRemaining > 0 || joinedRoomsUnavailable ||
-            spacesWaitingForRooms > 0 || loginsWithoutSpace > 0 || chatsWaitingForInvite > 0
+        get() = needsFullRefresh || spacesJoined > 0 || spacesPending > 0 || invitesRemaining > 0 || joinedRoomsUnavailable ||
+            spacesWaitingForRooms > 0 || chatsWaitingForInvite > 0
+
+    /** True when only asking the homeserver and the bridges again can help: a [BridgeRegistry.refreshMemberships] does not ask them. */
+    val needsFullRefresh: Boolean
+        get() = discovery == DiscoveryOutcome.COULD_NOT_ASK || bridgesNotAnswered > 0 || loginsWithoutSpace > 0
 }
 
 enum class DiscoveryOutcome {

@@ -34,7 +34,7 @@ class StonechatColorsTest {
         assertThat(stonechat.keys).isEqualTo(compound.keys)
         assertThat(compound.size).isGreaterThan(100)
         val wrong = compound.filterKeys { it !in overriddenTokens }.filter { (name, value) ->
-            stonechat[name] != (ramp[value] ?: value)
+            stonechat[name] != ramp.getOrElse(value) { value }
         }.keys
         assertThat(wrong).isEmpty()
     }
@@ -118,7 +118,7 @@ class StonechatColorsTest {
         val stonechat = tokens(stonechatColorsLight)
         assertThat(stonechat.keys).isEqualTo(compound.keys)
         val wrong = compound.filterKeys { it !in overriddenTokens && it !in lightWhiteTokens }.filter { (name, value) ->
-            stonechat[name] != (lightRamp[value] ?: value)
+            stonechat[name] != lightRamp.getOrElse(value) { value }
         }.keys
         assertThat(wrong).isEmpty()
         lightWhiteTokens.forEach { name -> assertThat(stonechat[name]).isEqualTo(StonechatStone.white) }
@@ -208,10 +208,27 @@ class StonechatColorsTest {
     )
 
     private val accentTokens = listOf(
-        "bgAccentRest", "bgAccentHovered", "bgAccentPressed", "bgAccentSelected", "bgAccentSubtle", "bgBadgeAccent", "textBadgeAccent",
-        "borderAccentPrimary", "borderAccentSubtle", "iconAccentPrimary", "iconAccentTertiary", "textActionAccent",
-        "gradientActionStop1", "gradientActionStop2", "gradientActionStop3", "gradientActionStop4",
-        "gradientSubtleStop1", "gradientSubtleStop2", "gradientSubtleStop3", "gradientSubtleStop4", "gradientSubtleStop5",
+        "bgAccentRest",
+        "bgAccentHovered",
+        "bgAccentPressed",
+        "bgAccentSelected",
+        "bgAccentSubtle",
+        "bgBadgeAccent",
+        "textBadgeAccent",
+        "borderAccentPrimary",
+        "borderAccentSubtle",
+        "iconAccentPrimary",
+        "iconAccentTertiary",
+        "textActionAccent",
+        "gradientActionStop1",
+        "gradientActionStop2",
+        "gradientActionStop3",
+        "gradientActionStop4",
+        "gradientSubtleStop1",
+        "gradientSubtleStop2",
+        "gradientSubtleStop3",
+        "gradientSubtleStop4",
+        "gradientSubtleStop5",
     )
 
     private val lightRamp = mapOf(

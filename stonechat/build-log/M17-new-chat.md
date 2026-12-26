@@ -1,6 +1,6 @@
 # M17 New chat through bridges
 
-Status: done; CI green; waiting for the hand test before merge
+Status: done; merged 2026-12-26
 Date: 2026-12-23
 Branch and pull request: `claude/project-thread-stggeh`, pull request 27
 Upstream base: Element X v26.11.1 (unchanged); branched from `stonechat` at `979708e4`
