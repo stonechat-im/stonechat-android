@@ -25,6 +25,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,13 +83,24 @@ internal fun SwipeToReadRow(
         modifier = modifier,
         enableDismissFromStartToEnd = true,
         enableDismissFromEndToStart = false,
-        backgroundContent = { SwipeToReadBackground(markAsRead = row.hasNewContent) },
+        backgroundContent = { RevealedSwipeBackground(state = state, markAsRead = row.hasNewContent) },
         onDismiss = onDismiss,
     ) {
         Box(modifier = Modifier.background(ElementTheme.colors.bgCanvasDefault)) {
             content()
         }
     }
+}
+
+/**
+ * The swipe's background, built only while the row is out of its place. [SwipeToDismissBox] always composes its background,
+ * so every row of the list would otherwise build an icon and a label that nobody sees, and pay for them while scrolling.
+ */
+@Composable
+private fun RevealedSwipeBackground(state: SwipeToDismissBoxState, markAsRead: Boolean) {
+    // Derived, so this recomposes when the row leaves its place and when it returns, not on every pixel of a swipe.
+    val isRevealed by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
+    if (isRevealed) SwipeToReadBackground(markAsRead = markAsRead)
 }
 
 /**

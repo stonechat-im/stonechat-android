@@ -52,7 +52,7 @@ dependencies {
     // M7: the network badge loads the bridge's icon like Element's avatars do, with its own letter fallback.
     implementation(libs.coil.compose)
 
-    testCommonDependencies(libs)
+    testCommonDependencies(libs, includeTestComposeView = true)
     testImplementation(projects.features.invite.test)
     testImplementation(projects.features.networks.test)
     testImplementation(projects.features.push.test)
