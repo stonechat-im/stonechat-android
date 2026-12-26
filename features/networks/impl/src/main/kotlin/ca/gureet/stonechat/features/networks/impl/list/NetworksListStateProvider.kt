@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.networks.impl.list
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -29,6 +30,10 @@ class NetworksListStateProvider : PreviewParameterProvider<NetworksListState> {
                 emptyReason = EmptyReason.COULD_NOT_ASK,
             ),
             aNetworksListState(isRefreshing = true),
+            // The sheet of a connected network, then of one not connected yet.
+            aNetworksListState(selectedRow = aNetworkRow()),
+            aNetworksListState(selectedRow = aNetworkRow(name = "Messenger", loginId = null, accountName = null, status = RowStatus.NOT_CONNECTED)),
+            aNetworksListState(dialog = NetworksDialog.Error(NetworksError.BOT_CHAT_FAILED)),
         )
 }
 
@@ -40,6 +45,7 @@ internal fun aNetworkRow(
     status: RowStatus = RowStatus.CONNECTED,
     canConnect: Boolean = true,
     isManual: Boolean = false,
+    hasBot: Boolean = true,
 ) = NetworkRow(
     bridgeUrl = "https://bridges.example.org/$networkId",
     networkId = networkId,
@@ -50,6 +56,7 @@ internal fun aNetworkRow(
     status = status,
     canConnect = canConnect,
     isManual = isManual,
+    hasBot = hasBot,
 )
 
 internal fun aNetworksListState(
@@ -69,6 +76,7 @@ internal fun aNetworksListState(
     emptyReason: EmptyReason? = null,
     selectedRow: NetworkRow? = null,
     dialog: NetworksDialog? = null,
+    botChatToOpen: RoomId? = null,
     eventSink: (NetworksListEvent) -> Unit = {},
 ) = NetworksListState(
     connected = connected,
@@ -78,5 +86,6 @@ internal fun aNetworksListState(
     emptyReason = emptyReason,
     selectedRow = selectedRow,
     dialog = dialog,
+    botChatToOpen = botChatToOpen,
     eventSink = eventSink,
 )

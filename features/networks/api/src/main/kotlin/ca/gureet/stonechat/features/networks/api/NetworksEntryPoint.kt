@@ -11,13 +11,20 @@ import com.bumble.appyx.core.modality.BuildContext
 import com.bumble.appyx.core.node.Node
 import com.bumble.appyx.core.plugin.Plugin
 import io.element.android.libraries.architecture.FeatureEntryPoint
+import io.element.android.libraries.matrix.api.core.RoomId
 
 /** Opens the Networks screen: the bridges on the user's server, and connecting to them. */
 interface NetworksEntryPoint : FeatureEntryPoint {
     fun createNode(
         parentNode: Node,
         buildContext: BuildContext,
+        callback: Callback,
     ): Node
+
+    interface Callback : Plugin {
+        /** Opens a chat over the Networks screen, so that Back comes back to it: the chat with a bridge's bot. */
+        fun openRoom(roomId: RoomId)
+    }
 
     /**
      * M9: "Choose your networks", the grid shown on first run and from the empty inbox. Tapping a network goes on to
