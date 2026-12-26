@@ -66,28 +66,29 @@ internal fun SwipeToReadRow(
     content: @Composable () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val state = rememberUnsavedSwipeState()
     val onSwipeUpdated by rememberUpdatedState(onSwipe)
-    // SwipeToDismissBox restarts its effect when this lambda changes, which would run the action twice while the row
-    // recomposes with its new state and has not snapped back yet. Remembered, it is one lambda for the row's life.
-    val onDismiss: (SwipeToDismissBoxValue) -> Unit = remember(state) {
-        { direction ->
-            if (direction == SwipeToDismissBoxValue.StartToEnd) {
-                onSwipeUpdated()
+    WithUnsavedSwipeState { state ->
+        // SwipeToDismissBox restarts its effect when this lambda changes, which would run the action twice while the row
+        // recomposes with its new state and has not snapped back yet. Remembered, it is one lambda for the row's life.
+        val onDismiss: (SwipeToDismissBoxValue) -> Unit = remember(state) {
+            { direction ->
+                if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                    onSwipeUpdated()
+                }
+                coroutineScope.launch { state.reset() }
             }
-            coroutineScope.launch { state.reset() }
         }
-    }
-    SwipeToDismissBox(
-        state = state,
-        modifier = modifier,
-        enableDismissFromStartToEnd = true,
-        enableDismissFromEndToStart = false,
-        backgroundContent = { RevealedSwipeBackground(state = state, markAsRead = row.hasNewContent) },
-        onDismiss = onDismiss,
-    ) {
-        Box(modifier = Modifier.background(ElementTheme.colors.bgCanvasDefault)) {
-            content()
+        SwipeToDismissBox(
+            state = state,
+            modifier = modifier,
+            enableDismissFromStartToEnd = true,
+            enableDismissFromEndToStart = false,
+            backgroundContent = { RevealedSwipeBackground(state = state, markAsRead = row.hasNewContent) },
+            onDismiss = onDismiss,
+        ) {
+            Box(modifier = Modifier.background(ElementTheme.colors.bgCanvasDefault)) {
+                content()
+            }
         }
     }
 }
@@ -106,19 +107,24 @@ private fun RevealedSwipeBackground(state: SwipeToDismissBoxState, markAsRead: B
 /**
  * Audit A01-10: Material saves the swipe state with `rememberSaveable`, so a row that is scrolled away or recreated while it is
  * still out would come back out, and run its action once more. With no registry to save into, `rememberSaveable` is a
- * plain `remember`: every row starts settled. The registry is cleared for the state only, not for the row's content.
+ * plain `remember`: every row starts settled. The registry is cleared for the state only; [content] gets it back.
+ *
+ * The state is handed to [content] and not returned: a composable lambda may not have run by the time the line after its
+ * call does (a lazy list composes rows ahead in pausable steps), so a value assigned inside it cannot be read outside.
  */
 @Composable
-private fun rememberUnsavedSwipeState(): SwipeToDismissBoxState {
-    lateinit var state: SwipeToDismissBoxState
+private fun WithUnsavedSwipeState(content: @Composable (SwipeToDismissBoxState) -> Unit) {
+    val registry = LocalSaveableStateRegistry.current
     CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
         // Both arguments given, so the call resolves to the overload without the deprecated confirmValueChange.
-        state = rememberSwipeToDismissBoxState(
+        val state = rememberSwipeToDismissBoxState(
             initialValue = SwipeToDismissBoxValue.Settled,
             positionalThreshold = { totalDistance -> totalDistance * SWIPE_THRESHOLD_FRACTION },
         )
+        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+            content(state)
+        }
     }
-    return state
 }
 
 /** What the swipe uncovers: the action's icon and a short label, on the accent colour. */
