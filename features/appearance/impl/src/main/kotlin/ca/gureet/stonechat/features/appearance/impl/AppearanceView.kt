@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIcon
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.theme.Theme
@@ -62,6 +64,7 @@ private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
 /**
  * M13a: the Appearance screen (mockups `Appearance.dc.html`, `Light-Appearance.dc.html`): the Theme row with the current choice, and
  * the App icon tiles (Coral, the default, and Graphite) with a tick on the current one and the switching warning under them.
+ * Under them, the inbox's favourites: their size and how many show (not in the mockups).
  */
 @Composable
 fun AppearanceView(
@@ -75,26 +78,12 @@ fun AppearanceView(
         modifier = modifier,
     ) {
         SectionTitle(R.string.stonechat_appearance_theme_section)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .stonechatTestTag(StonechatAppearanceTestTag.THEME)
-                .clickable { state.eventSink(AppearanceEvent.OpenThemeDialog) }
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.stonechat_appearance_theme_row),
-                style = ElementTheme.typography.fontBodyLgRegular,
-                color = ElementTheme.colors.textPrimary,
-            )
-            Text(
-                text = stringResource(state.theme.labelRes()),
-                style = ElementTheme.typography.fontBodyMdRegular,
-                color = ElementTheme.colors.textSecondary,
-            )
-        }
+        ValueRow(
+            title = stringResource(R.string.stonechat_appearance_theme_row),
+            value = stringResource(state.theme.labelRes()),
+            tag = StonechatAppearanceTestTag.THEME,
+            onClick = { state.eventSink(AppearanceEvent.OpenThemeDialog) },
+        )
         SectionTitle(R.string.stonechat_appearance_icon_section)
         Row(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
@@ -127,6 +116,24 @@ fun AppearanceView(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
             )
         }
+        SectionTitle(R.string.stonechat_appearance_favourites_section)
+        ValueRow(
+            title = stringResource(R.string.stonechat_appearance_favourites_size),
+            value = stringResource(state.favourites.size.labelRes()),
+            tag = StonechatAppearanceTestTag.FAVOURITES_SIZE,
+            onClick = { state.eventSink(AppearanceEvent.OpenFavouritesDialog(FavouritesDialog.Size)) },
+        )
+        ValueRow(
+            title = stringResource(R.string.stonechat_appearance_favourites_count),
+            value = stringResource(R.string.stonechat_appearance_favourites_count_value, state.favourites.count),
+            tag = StonechatAppearanceTestTag.FAVOURITES_COUNT,
+            onClick = { state.eventSink(AppearanceEvent.OpenFavouritesDialog(FavouritesDialog.Count)) },
+        )
+    }
+    when (state.favouritesDialog) {
+        FavouritesDialog.Size -> FavouritesSizeDialog(state)
+        FavouritesDialog.Count -> FavouritesCountDialog(state)
+        null -> Unit
     }
     if (state.showThemeDialog) {
         val options = state.themeOptions
@@ -138,6 +145,46 @@ fun AppearanceView(
             onDismissRequest = { state.eventSink(AppearanceEvent.DismissThemeDialog) },
         )
     }
+}
+
+@Composable
+private fun FavouritesSizeDialog(state: AppearanceState) {
+    val options = FavouritesSize.entries
+    SingleSelectionDialog(
+        title = stringResource(R.string.stonechat_appearance_favourites_size),
+        options = options.map { ListOption(title = stringResource(it.labelRes()), subtitle = stringResource(it.descriptionRes())) }.toImmutableList(),
+        initialSelection = options.indexOf(state.favourites.size),
+        onSelectOption = { index -> state.eventSink(AppearanceEvent.SetFavouritesSize(options[index])) },
+        onDismissRequest = { state.eventSink(AppearanceEvent.DismissFavouritesDialog) },
+    )
+}
+
+@Composable
+private fun FavouritesCountDialog(state: AppearanceState) {
+    val options = FavouritesDisplay.COUNT_OPTIONS
+    SingleSelectionDialog(
+        title = stringResource(R.string.stonechat_appearance_favourites_count),
+        options = options.map { ListOption(title = stringResource(R.string.stonechat_appearance_favourites_count_value, it)) }.toImmutableList(),
+        initialSelection = options.indexOf(state.favourites.count).takeIf { it >= 0 },
+        onSelectOption = { index -> state.eventSink(AppearanceEvent.SetFavouritesCount(options[index])) },
+        onDismissRequest = { state.eventSink(AppearanceEvent.DismissFavouritesDialog) },
+    )
+}
+
+@StringRes
+private fun FavouritesSize.labelRes(): Int = when (this) {
+    FavouritesSize.Automatic -> R.string.stonechat_appearance_favourites_size_automatic
+    FavouritesSize.Small -> R.string.stonechat_appearance_favourites_size_small
+    FavouritesSize.Medium -> R.string.stonechat_appearance_favourites_size_medium
+    FavouritesSize.Large -> R.string.stonechat_appearance_favourites_size_large
+}
+
+@StringRes
+private fun FavouritesSize.descriptionRes(): Int = when (this) {
+    FavouritesSize.Automatic -> R.string.stonechat_appearance_favourites_size_automatic_description
+    FavouritesSize.Small -> R.string.stonechat_appearance_favourites_size_small_description
+    FavouritesSize.Medium -> R.string.stonechat_appearance_favourites_size_medium_description
+    FavouritesSize.Large -> R.string.stonechat_appearance_favourites_size_large_description
 }
 
 @StringRes
@@ -155,6 +202,36 @@ private fun SectionTitle(@StringRes title: Int) {
         color = ElementTheme.colors.textSecondary,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
     )
+}
+
+/** A 64 dp row with its current value under the title; tapping it opens the choices. */
+@Composable
+private fun ValueRow(
+    title: String,
+    value: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .stonechatTestTag(tag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = title,
+            style = ElementTheme.typography.fontBodyLgRegular,
+            color = ElementTheme.colors.textPrimary,
+        )
+        Text(
+            text = value,
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
+    }
 }
 
 @Composable

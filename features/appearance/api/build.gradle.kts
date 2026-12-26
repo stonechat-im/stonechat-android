@@ -5,7 +5,8 @@
  * Please see LICENSE files in the repository root for full details.
  */
 
-// M13a: the Appearance screen's entry point (theme and launcher icon), opened from Settings.
+// M13a: the Appearance screen's entry point (theme and launcher icon), opened from Settings, and the favourites settings
+// that the screen writes and the inbox reads.
 plugins {
     id("io.element.android-library")
 }
@@ -15,5 +16,6 @@ android {
 }
 
 dependencies {
+    api(libs.coroutines.core)
     implementation(projects.libraries.architecture)
 }

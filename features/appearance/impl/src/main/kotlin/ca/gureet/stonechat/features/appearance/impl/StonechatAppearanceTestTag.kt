@@ -12,4 +12,6 @@ object StonechatAppearanceTestTag {
     const val THEME = "stonechat-appearance-theme"
     const val ICON_CORAL = "stonechat-appearance-icon-coral"
     const val ICON_GRAPHITE = "stonechat-appearance-icon-graphite"
+    const val FAVOURITES_SIZE = "stonechat-appearance-favourites-size"
+    const val FAVOURITES_COUNT = "stonechat-appearance-favourites-count"
 }

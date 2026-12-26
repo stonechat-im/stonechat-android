@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.networks.impl.di
 
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
+import ca.gureet.stonechat.features.networks.impl.botchat.DeviceKeysReader
 import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
 import ca.gureet.stonechat.features.networks.impl.manual.MANUAL_BRIDGES_FILE_NAME
 import ca.gureet.stonechat.features.networks.impl.manual.ManualBridges
@@ -21,6 +22,7 @@ import ca.gureet.stonechat.features.networks.impl.registry.LeftRoomMemory
 import ca.gureet.stonechat.features.networks.impl.registry.LeftRoomsFileDto
 import ca.gureet.stonechat.features.networks.impl.sdk.createBridgeHttpClient
 import ca.gureet.stonechat.features.networks.impl.sdk.createBridgeRegistry
+import ca.gureet.stonechat.features.networks.impl.sdk.createDeviceKeysReader
 import ca.gureet.stonechat.features.networks.impl.sdk.createProvisioningClient
 import ca.gureet.stonechat.features.networks.impl.sdk.createRoomOrigins
 import dev.zacsweers.metro.Inject
@@ -110,6 +112,9 @@ class NetworksSession(
         coroutineScope = sessionCoroutineScope,
         registry = registry,
     )
+
+    /** Whether a bridge's bot can read an encrypted chat. */
+    internal val deviceKeys: DeviceKeysReader = createDeviceKeysReader(matrixClient, sessionStore, bridgeHttpClient, buildMeta)
 
     /** Login IDs to sign in again, in memory only. See [ReconnectKeys]. */
     private val reconnectKeys = ReconnectKeys()

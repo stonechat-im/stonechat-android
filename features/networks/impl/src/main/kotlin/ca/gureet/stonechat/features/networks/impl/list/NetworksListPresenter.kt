@@ -18,6 +18,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
 import ca.gureet.stonechat.features.networks.api.NetworksSessionStarter
+import ca.gureet.stonechat.features.networks.impl.botchat.BotChatOpener
+import ca.gureet.stonechat.features.networks.impl.botchat.DefaultBotChatOpener
 import ca.gureet.stonechat.features.networks.impl.client.BridgeError
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.di.NetworksBackend
@@ -28,20 +30,25 @@ import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
 import ca.gureet.stonechat.features.networks.impl.manual.MAX_MANUAL_BRIDGES
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * The Networks screen: the bridges on the user's server in three groups, refreshed when the screen opens, with
- * disconnecting, and adding or removing a bridge by its address. See [NetworksScreenPresenter].
+ * disconnecting, adding or removing a bridge by its address, and opening the chat with a bridge's bot.
+ * See [NetworksScreenPresenter].
  */
 @Inject
 class NetworksListPresenter(
     session: NetworksSession,
     starter: NetworksSessionStarter,
+    matrixClient: MatrixClient,
 ) : Presenter<NetworksListState> {
-    private val presenter = NetworksScreenPresenter(SessionNetworksBackend(session, starter))
+    private val backend = SessionNetworksBackend(session, starter)
+    private val presenter = NetworksScreenPresenter(backend, DefaultBotChatOpener(backend, matrixClient))
 
     @Composable
     override fun present(): NetworksListState = presenter.present()
@@ -50,6 +57,7 @@ class NetworksListPresenter(
 /** The Networks screen's logic, over [NetworksBackend]. */
 internal class NetworksScreenPresenter(
     private val backend: NetworksBackend,
+    private val botChats: BotChatOpener,
 ) : Presenter<NetworksListState> {
     @Composable
     override fun present(): NetworksListState {
@@ -62,6 +70,7 @@ internal class NetworksScreenPresenter(
         var lastDiscovery by remember { mutableStateOf<DiscoveryOutcome?>(null) }
         var selectedRow by remember { mutableStateOf<NetworkRow?>(null) }
         var dialog by remember { mutableStateOf<NetworksDialog?>(null) }
+        var botChatToOpen by remember { mutableStateOf<RoomId?>(null) }
 
         fun CoroutineScope.refresh() = launch {
             activeRefreshes++
@@ -108,6 +117,18 @@ internal class NetworksScreenPresenter(
                         refresh()
                     }
                 }
+                is NetworksListEvent.MessageBot -> {
+                    selectedRow = null
+                    // One at a time: a second tap must not make a second chat.
+                    if (dialog == NetworksDialog.Working) return
+                    dialog = NetworksDialog.Working
+                    scope.launch {
+                        val roomId = botChats.open(event.row.bridgeUrl)
+                        botChatToOpen = roomId
+                        dialog = if (roomId == null) NetworksDialog.Error(NetworksError.BOT_CHAT_FAILED) else null
+                    }
+                }
+                NetworksListEvent.BotChatOpened -> botChatToOpen = null
                 NetworksListEvent.AddBridge -> dialog = NetworksDialog.EnterBridgeAddress()
                 is NetworksListEvent.SubmitBridgeAddress -> {
                     // Checked here first, so that nothing is ever confirmed for an address that would be refused.
@@ -153,6 +174,7 @@ internal class NetworksScreenPresenter(
             emptyReason = emptyReason,
             selectedRow = selectedRow,
             dialog = dialog,
+            botChatToOpen = botChatToOpen,
             eventSink = ::handleEvent,
         )
     }

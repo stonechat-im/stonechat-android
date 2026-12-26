@@ -50,6 +50,9 @@ interface PreferencesEntryPoint : FeatureEntryPoint {
         fun navigateToBugReport()
         fun navigateToSecureBackup()
         fun navigateToRoomNotificationSettings(roomId: RoomId)
+
+        // STONECHAT: Settings > Networks opens the chat with a bridge's bot.
+        fun navigateToRoom(roomId: RoomId)
         fun navigateToEvent(roomId: RoomId, eventId: EventId)
     }
 

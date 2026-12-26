@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
 import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.impl.client.BridgeError
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
+import ca.gureet.stonechat.features.networks.impl.client.ChatCapabilities
 import ca.gureet.stonechat.features.networks.impl.client.CookieSourceType
 import ca.gureet.stonechat.features.networks.impl.client.InputFieldType
 import ca.gureet.stonechat.features.networks.impl.client.LoginStep
@@ -29,6 +30,8 @@ import ca.gureet.stonechat.features.networks.impl.login.web.CookieLoginCollector
 import ca.gureet.stonechat.features.networks.impl.login.web.UrlPolicy
 import ca.gureet.stonechat.features.networks.impl.login.web.WebFeatures
 import ca.gureet.stonechat.features.networks.impl.login.web.checkCookieStep
+import ca.gureet.stonechat.features.networks.impl.newchat.NewChatFailure
+import ca.gureet.stonechat.features.networks.impl.newchat.toNewChatFailure
 import ca.gureet.stonechat.features.networks.impl.origin.BridgeInfoChoice
 import ca.gureet.stonechat.features.networks.impl.origin.HomeserverStateClient
 import ca.gureet.stonechat.features.networks.impl.origin.StateAnswer
@@ -38,6 +41,7 @@ import ca.gureet.stonechat.features.networks.impl.origin.labelOf
 import ca.gureet.stonechat.features.networks.impl.origin.parseBridgeInfoEvent
 import ca.gureet.stonechat.features.networks.impl.registry.DefaultBridgeRegistry
 import ca.gureet.stonechat.features.networks.impl.registry.HttpBridgeDirectory
+import ca.gureet.stonechat.features.networks.impl.registry.JoinOutcome
 import ca.gureet.stonechat.features.networks.impl.registry.RegistryConfig
 import ca.gureet.stonechat.features.networks.impl.registry.RoomMembership
 import ca.gureet.stonechat.features.networks.impl.registry.toNetwork
@@ -285,6 +289,64 @@ class BridgeRigTest {
         // The rig's pages answer where the patched bridge points.
         val page = OkHttpClient().newCall(Request.Builder().url("http://localhost:29330/pages/cookies.html").build()).execute().use { it.body.string() }
         assertThat(page).contains("Rig page")
+    }
+
+    /**
+     * M17: the calls of New chat against the test bridge, which rig.sh gives a contact list and a search. Uses the fresh
+     * user, so that the chats made here are not among those the registry test waits for.
+     */
+    @Test
+    fun `M17 a new login lists contacts, searches, and gets chats it can join`() = io {
+        val bridge = bridgeUrl()
+        val client = client(freshUser, freshToken)
+        val capabilities = (client.chatCapabilities(bridge) as BridgeResult.Success).value
+        report("M17 capabilities: $capabilities")
+        assertThat(capabilities).isEqualTo(ChatCapabilities(createDm = true, lookupUsername = true, contactList = true, search = true))
+
+        var step = (client.startLogin(bridge, "password") as BridgeResult.Success).value
+        repeat(5) {
+            val input = step as? LoginStep.UserInput ?: return@repeat
+            val values = input.fields.associate { it.id to if (it.type == InputFieldType.PASSWORD) "rig-not-a-real-password" else "rig-m17" }
+            step = (client.submitUserInput(bridge, input, values) as BridgeResult.Success).value
+        }
+        val loginId = checkNotNull((step as LoginStep.Complete).userLoginId)
+        try {
+            val contacts = (client.contacts(bridge, loginId) as BridgeResult.Success).value
+            report("M17 contacts: ${contacts.size}, with a ghost ${contacts.count { it.ghostUserId != null }}")
+            assertThat(contacts.map { it.name }).containsExactly("Rig Alice", "Rig Bruno")
+            val found = (client.searchUsers(bridge, loginId, "bru") as BridgeResult.Success).value
+            assertThat(found.map { it.name }).containsExactly("Rig Bruno")
+
+            // A contact is asked for by the ghost's Matrix ID, a typed name as it is.
+            val alice = contacts.single { it.name == "Rig Alice" }
+            assertThat(alice.ghostUserId).isNotNull()
+            val rooms = listOf(alice.chatIdentifier, "rig-typed").map { identifier ->
+                val chat = client.createDm(bridge, loginId, identifier)
+                assertThat(chat).isInstanceOf(BridgeResult.Success::class.java)
+                checkNotNull((chat as BridgeResult.Success).value.dmRoomId)
+            }
+            val gateway = HttpRoomGateway(homeserver, freshToken)
+            gateway.poll()
+            report("M17 create_dm: ${rooms.size} rooms, membership before joining ${rooms.map { gateway.membership(it) }}")
+            rooms.forEach { assertThat(enter(gateway, it)).isTrue() }
+            // Making a chat does not rename the contact.
+            val afterwards = (client.contacts(bridge, loginId) as BridgeResult.Success).value
+            assertThat(afterwards.map { it.name }).containsExactly("Rig Alice", "Rig Bruno")
+
+            val unknown = client.contacts(bridge, "rig-no-such-login") as BridgeResult.Failure
+            report("M17 contacts of an unknown login: ${unknown.error}")
+            assertThat(unknown.error.toNewChatFailure()).isEqualTo(NewChatFailure.Disconnected)
+        } finally {
+            client.logout(bridge, loginId)
+        }
+    }
+
+    private suspend fun enter(gateway: HttpRoomGateway, roomId: RoomId): Boolean {
+        repeat(4) {
+            if (gateway.join(roomId) == JoinOutcome.Joined) return true
+            delay(1_000)
+        }
+        return false
     }
 
     @Test

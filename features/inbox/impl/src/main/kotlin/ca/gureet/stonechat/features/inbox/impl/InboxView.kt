@@ -247,6 +247,7 @@ private fun RowList(
                 InboxHeaderItem.FAVOURITES -> item(key = FAVOURITES_KEY, contentType = FAVOURITES_KEY) {
                     FavouritesGrid(
                         favourites = state.favourites,
+                        size = state.favouritesSize,
                         onClick = onRoomClick,
                         onLongClick = { eventSink(InboxEvent.ShowRowMenu(it)) },
                     )

@@ -16,6 +16,12 @@ plugins {
 
 android {
     namespace = "ca.gureet.stonechat.features.networks.impl"
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 setupDependencyInjection()
@@ -26,6 +32,8 @@ dependencies {
     implementation(projects.libraries.core)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.matrix.api)
+    // M17: New chat leads on to Element's Start chat screen.
+    implementation(projects.features.startchat.api)
     implementation(projects.libraries.qrcode)
     // M9: the coral pill button of the first-run screens.
     implementation(projects.libraries.stonechatui)
@@ -40,7 +48,7 @@ dependencies {
     // M15: the cookie login's web view (WebViewCompat, WebViewFeature, ProfileStore). Already in the catalog.
     implementation(libs.androidx.webkit)
 
-    testCommonDependencies(libs)
+    testCommonDependencies(libs, includeTestComposeView = true)
     testImplementation(projects.features.networks.test)
     testImplementation(projects.libraries.androidutils)
     testImplementation(projects.libraries.matrix.test)

@@ -10,6 +10,9 @@ package ca.gureet.stonechat.features.inbox.impl
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
+import ca.gureet.stonechat.features.appearance.test.FakeFavouritesSettings
 import ca.gureet.stonechat.features.inbox.impl.actions.InboxRoomActions
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxDataSource
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxFavouritesDataSource
@@ -342,6 +345,24 @@ class InboxPresenterTest {
             state.eventSink(InboxEvent.ShowRowMenu(A_ROOM_ID_2))
             state = consumeItemsUntilPredicate { it.rowMenu != null }.last()
             assertThat(state.rowMenu?.name).isEqualTo("Family")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the grid shows as many favourites as set, at the set size, and follows a change`() = runTest {
+        val favourites = FakeDynamicRoomList(
+            summaries = MutableStateFlow((1..10).map { aRoomSummary(roomId = RoomId("!favourite$it:example.org"), name = "Chat $it", isFavorite = true) }),
+        )
+        val settings = FakeFavouritesSettings(FavouritesDisplay(FavouritesSize.Large, 4))
+        createPresenter(favouritesRoomList = favourites, favouritesSettings = settings).test {
+            var state = consumeItemsUntilPredicate { it.favourites.isNotEmpty() }.last()
+            assertThat(state.favourites.map { it.roomId.value }).containsExactlyElementsIn((1..4).map { "!favourite$it:example.org" }).inOrder()
+            assertThat(state.favouritesSize).isEqualTo(FavouritesSize.Large)
+            settings.setCount(12)
+            settings.setSize(FavouritesSize.Small)
+            state = consumeItemsUntilPredicate { it.favourites.size == 10 && it.favouritesSize == FavouritesSize.Small }.last()
+            assertThat(state.favourites.last().roomId.value).isEqualTo("!favourite10:example.org")
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -689,6 +710,7 @@ class InboxPresenterTest {
         leaveRoomEvents: MutableList<LeaveRoomEvent> = mutableListOf(),
         networksSummary: FakeNetworksSummary = FakeNetworksSummary(),
         pushStatusService: FakePushStatusService = FakePushStatusService(),
+        favouritesSettings: FakeFavouritesSettings = FakeFavouritesSettings(),
     ) = InboxPresenter(
         client = client,
         dataSource = InboxDataSource(
@@ -745,6 +767,7 @@ class InboxPresenterTest {
         leaveRoomPresenter = Presenter { RecordingLeaveRoomState(leaveRoomEvents) },
         networksSummary = networksSummary,
         pushStatusService = pushStatusService,
+        favouritesSettings = favouritesSettings,
     )
 }
 

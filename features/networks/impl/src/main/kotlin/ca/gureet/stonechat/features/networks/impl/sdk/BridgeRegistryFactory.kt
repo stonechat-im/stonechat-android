@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.networks.impl.sdk
 
 import ca.gureet.stonechat.features.networks.api.BridgeRegistry
+import ca.gureet.stonechat.features.networks.impl.botchat.HomeserverDeviceKeysReader
 import ca.gureet.stonechat.features.networks.impl.client.ProvisioningClient
 import ca.gureet.stonechat.features.networks.impl.discovery.BridgeDiscovery
 import ca.gureet.stonechat.features.networks.impl.discovery.DiscoveredBridges
@@ -120,6 +121,19 @@ internal fun createHomeserverStateClient(
     bridgeHttpClient: OkHttpClient,
     buildMeta: BuildMeta,
 ) = HomeserverStateClient(
+    homeserverUrl = matrixClient.homeserverUrl,
+    tokens = SessionStoreAccessTokenProvider(sessionStore, matrixClient.sessionId),
+    httpClient = bridgeHttpClient,
+    allowCleartext = buildMeta.isDebuggable,
+)
+
+/** Tells whether a bridge's bot can read an encrypted chat: its device keys, asked of the session's own homeserver. */
+internal fun createDeviceKeysReader(
+    matrixClient: MatrixClient,
+    sessionStore: SessionStore,
+    bridgeHttpClient: OkHttpClient,
+    buildMeta: BuildMeta,
+) = HomeserverDeviceKeysReader(
     homeserverUrl = matrixClient.homeserverUrl,
     tokens = SessionStoreAccessTokenProvider(sessionStore, matrixClient.sessionId),
     httpClient = bridgeHttpClient,

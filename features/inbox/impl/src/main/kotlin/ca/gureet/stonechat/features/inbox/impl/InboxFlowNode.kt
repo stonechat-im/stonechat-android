@@ -268,7 +268,15 @@ class InboxFlowNode(
                 networksEntryPoint.createFirstRunNode(this, buildContext, firstRunCallback)
             }
             NavTarget.PushSetup -> pushEntryPoint.createSetupNode(this, buildContext)
-            NavTarget.Networks -> networksEntryPoint.createNode(this, buildContext)
+            NavTarget.Networks -> {
+                val networksCallback = object : NetworksEntryPoint.Callback {
+                    // The chat with a bridge's bot opens over this screen, so that Back returns to it.
+                    override fun openRoom(roomId: RoomId) {
+                        callback.navigateToRoom(roomId = roomId, eventId = null, joinedRoom = null)
+                    }
+                }
+                networksEntryPoint.createNode(this, buildContext, networksCallback)
+            }
             // As HomeFlowNode: the room is joined (the user owns it), so loading it here does not wait on the network.
             is NavTarget.SelectNewOwnersWhenLeavingRoom -> {
                 val room = runBlocking { matrixClient.getJoinedRoom(navTarget.roomId) }

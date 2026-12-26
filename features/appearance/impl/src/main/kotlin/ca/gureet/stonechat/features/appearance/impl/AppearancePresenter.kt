@@ -16,6 +16,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import ca.gureet.stonechat.designsystem.StonechatThemeMirror
 import ca.gureet.stonechat.designsystem.withStonechatDefaultTheme
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSettings
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIconController
 import dev.zacsweers.metro.Inject
 import io.element.android.compound.theme.mapToTheme
@@ -25,12 +27,14 @@ import kotlinx.coroutines.launch
 
 /**
  * M13a: the Appearance screen. The theme is Element's own stored preference ([AppPreferencesStore.setTheme]); ElementThemeApp
- * applies it at once and writes the start-up mirror. The launcher icon is stored and switched by [LauncherIconController].
+ * applies it at once and writes the start-up mirror. The launcher icon is stored and switched by [LauncherIconController]. The
+ * inbox's favourites follow [FavouritesSettings].
  */
 @Inject
 class AppearancePresenter(
     private val appPreferencesStore: AppPreferencesStore,
     private val launcherIconController: LauncherIconController,
+    private val favouritesSettings: FavouritesSettings,
 ) : Presenter<AppearanceState> {
     @Composable
     override fun present(): AppearanceState {
@@ -41,6 +45,8 @@ class AppearancePresenter(
         var launcherIcon by remember { mutableStateOf(launcherIconController.stored()) }
         var showThemeDialog by remember { mutableStateOf(false) }
         var iconSwitchFailed by remember { mutableStateOf(false) }
+        val favourites by favouritesSettings.display.collectAsState(initial = FavouritesDisplay())
+        var favouritesDialog by remember { mutableStateOf<FavouritesDialog?>(null) }
 
         fun handleEvent(event: AppearanceEvent) {
             when (event) {
@@ -56,6 +62,16 @@ class AppearancePresenter(
                         iconSwitchFailed = !launcherIconController.choose(event.icon)
                     }
                 }
+                is AppearanceEvent.OpenFavouritesDialog -> favouritesDialog = event.dialog
+                AppearanceEvent.DismissFavouritesDialog -> favouritesDialog = null
+                is AppearanceEvent.SetFavouritesSize -> {
+                    favouritesDialog = null
+                    scope.launch { favouritesSettings.setSize(event.size) }
+                }
+                is AppearanceEvent.SetFavouritesCount -> {
+                    favouritesDialog = null
+                    scope.launch { favouritesSettings.setCount(event.count) }
+                }
             }
         }
 
@@ -64,6 +80,8 @@ class AppearancePresenter(
             launcherIcon = launcherIcon,
             showThemeDialog = showThemeDialog,
             iconSwitchFailed = iconSwitchFailed,
+            favourites = favourites,
+            favouritesDialog = favouritesDialog,
             eventSink = ::handleEvent,
         )
     }

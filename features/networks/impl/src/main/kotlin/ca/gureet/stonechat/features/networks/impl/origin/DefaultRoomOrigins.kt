@@ -16,6 +16,7 @@ import ca.gureet.stonechat.features.networks.api.RoomOrigins
 import ca.gureet.stonechat.features.networks.impl.registry.BridgeRoomGateway
 import ca.gureet.stonechat.features.networks.impl.registry.RoomMembership
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -68,6 +69,8 @@ internal data class Origins(
     val networks: List<NetworkBadge> = emptyList(),
     /** Rooms both the tree and the bridge info label, with different networks. The tree wins. */
     val disagreements: Int = 0,
+    /** The detected bridge's bots per room. See [RoomOrigins.bridgeBots]. */
+    val bridgeBots: Map<RoomId, Set<UserId>> = emptyMap(),
 )
 
 /**
@@ -92,22 +95,26 @@ internal fun combineOrigins(
     val badges = HashMap<RoomId, NetworkBadge>()
     val sources = HashMap<RoomId, OriginSource>()
     var disagreements = 0
+    val bots = HashMap<RoomId, Set<UserId>>()
     for ((roomId, candidates) in found) {
         val (_, network) = labelOf(candidates, ownServerName, registryNetworks) ?: continue
         badges[roomId] = badgeOf(network.networkId)
         sources[roomId] = OriginSource.BRIDGE_INFO
+        bots[roomId] = setOfNotNull(network.botUserId)
     }
     for ((roomId, badge) in tree) {
         val previous = badges[roomId]
         if (previous != null && previous.networkId != badge.networkId) disagreements++
         badges[roomId] = badge
         sources[roomId] = OriginSource.TREE
+        bots[roomId] = registryNetworks.filter { it.networkId == badge.networkId }.mapNotNull { it.botUserId }.toSet()
     }
     for ((roomId, entry) in manual) {
         when (val tag = entry.tag) {
             ManualTag.None -> {
                 badges.remove(roomId)
                 sources.remove(roomId)
+                bots.remove(roomId)
             }
             is ManualTag.Network -> {
                 badges[roomId] = badgeOf(tag.networkId, entry.name, entry.iconMxcUrl)
@@ -122,7 +129,13 @@ internal fun combineOrigins(
         .filter { it.networkId !in listed }
         .distinctBy { it.networkId }
         .sortedBy { it.name.lowercase() }
-    return Origins(badges = badges, sources = sources, networks = withLogin + others, disagreements = disagreements)
+    return Origins(
+        badges = badges,
+        sources = sources,
+        networks = withLogin + others,
+        disagreements = disagreements,
+        bridgeBots = bots.filterValues { it.isNotEmpty() },
+    )
 }
 
 /** What one [DefaultRoomOrigins.checkRoom] did. */
@@ -165,9 +178,11 @@ internal class DefaultRoomOrigins(
     private val originsState = MutableStateFlow(Origins())
     private val badgesState = MutableStateFlow<Map<RoomId, NetworkBadge>>(emptyMap())
     private val networksState = MutableStateFlow<List<NetworkBadge>>(emptyList())
+    private val bridgeBotsState = MutableStateFlow<Map<RoomId, Set<UserId>>>(emptyMap())
 
     override val badges: StateFlow<Map<RoomId, NetworkBadge>> = badgesState.asStateFlow()
     override val networks: StateFlow<List<NetworkBadge>> = networksState.asStateFlow()
+    override val bridgeBots: StateFlow<Map<RoomId, Set<UserId>>> = bridgeBotsState.asStateFlow()
 
     private val queueLock = Any()
     private val queue = ArrayDeque<RoomId>()
@@ -222,6 +237,7 @@ internal class DefaultRoomOrigins(
                 originsState.value = origins
                 badgesState.value = origins.badges
                 networksState.value = origins.networks
+                bridgeBotsState.value = origins.bridgeBots
                 if (origins.disagreements != lastDisagreements) {
                     lastDisagreements = origins.disagreements
                     if (origins.disagreements > 0) {

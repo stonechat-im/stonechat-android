@@ -21,7 +21,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,14 +58,23 @@ import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
+import io.element.android.libraries.matrix.api.core.RoomId
 
 @Composable
 fun NetworksListView(
     state: NetworksListState,
     onBackClick: () -> Unit,
     onConnect: (bridgeUrl: String, existingLoginId: String?) -> Unit,
+    onOpenRoom: (RoomId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val latestOnOpenRoom by rememberUpdatedState(onOpenRoom)
+    state.botChatToOpen?.let { roomId ->
+        LaunchedEffect(roomId) {
+            latestOnOpenRoom(roomId)
+            state.eventSink(NetworksListEvent.BotChatOpened)
+        }
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -126,8 +138,9 @@ fun NetworksListView(
                 ) { row ->
                     NetworkRowItem(
                         row = row,
+                        // With more to offer than connecting, the row opens its sheet. The Connect button stays one tap.
                         onClick = {
-                            if (row.isManual) {
+                            if (row.isManual || row.canMessageBot) {
                                 state.eventSink(NetworksListEvent.SelectRow(row))
                             } else if (row.canConnect) {
                                 onConnect(row.bridgeUrl, null)
@@ -258,6 +271,11 @@ private fun RowSheet(
                 onConnect(row.bridgeUrl, null)
             }
         }
+        if (row.canMessageBot) {
+            SheetAction(R.string.screen_stonechat_networks_message_bot, CompoundIcons.Chat()) {
+                state.eventSink(NetworksListEvent.MessageBot(row))
+            }
+        }
         if (row.status in BRIDGE_PROBLEMS) {
             SheetAction(R.string.screen_stonechat_action_try_again, CompoundIcons.Restart()) {
                 close()
@@ -345,6 +363,7 @@ private fun NetworksError.messageRes() = when (this) {
     NetworksError.NOT_A_BRIDGE -> R.string.screen_stonechat_networks_add_bridge_error_not_bridge
     NetworksError.OTHER_HOMESERVER -> R.string.screen_stonechat_networks_add_bridge_error_other_server
     NetworksError.DISCONNECT_FAILED -> R.string.screen_stonechat_networks_disconnect_failed
+    NetworksError.BOT_CHAT_FAILED -> R.string.screen_stonechat_networks_message_bot_failed
     NetworksError.UNKNOWN -> R.string.screen_stonechat_error_unknown
 }
 
@@ -402,5 +421,6 @@ internal fun NetworksListViewPreview(@PreviewParameter(NetworksListStateProvider
         state = state,
         onBackClick = {},
         onConnect = { _, _ -> },
+        onOpenRoom = {},
     )
 }
