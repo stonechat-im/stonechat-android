@@ -12,6 +12,7 @@ import ca.gureet.stonechat.features.networks.api.NetworkBadge
 import ca.gureet.stonechat.features.networks.api.OriginSource
 import ca.gureet.stonechat.features.networks.api.RoomOrigins
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FakeRoomOrigins(
@@ -19,9 +20,11 @@ class FakeRoomOrigins(
     networks: List<NetworkBadge> = emptyList(),
     val sources: MutableMap<RoomId, OriginSource> = mutableMapOf(),
     val manualTags: MutableMap<RoomId, ManualTag> = mutableMapOf(),
+    bridgeBots: Map<RoomId, Set<UserId>> = emptyMap(),
 ) : RoomOrigins {
     override val badges = MutableStateFlow(badges)
     override val networks = MutableStateFlow(networks)
+    override val bridgeBots = MutableStateFlow(bridgeBots)
 
     /** Every call to [resolve], in order. */
     val resolveCalls = mutableListOf<List<RoomId>>()
