@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.inbox.impl
 
 import androidx.compose.runtime.Immutable
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanner
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChip
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChips
@@ -38,8 +39,10 @@ data class InboxState(
     val banner: InboxBanner?,
     /** M8a: the Requests row, shown only while there are invites. */
     val requests: InboxRequests?,
-    /** M8a: the favourites grid, at most eight, after the chips' filter. Empty hides the grid. */
+    /** M8a: the favourites grid, at most the user's number, after the chips' filter. Empty hides the grid. */
     val favourites: ImmutableList<InboxRow>,
+    /** How big the grid draws them. */
+    val favouritesSize: FavouritesSize,
     /** M8b: the search overlay. */
     val search: InboxSearchState,
     /** M8b: Element's leave flow (its confirmation dialogs), started by the sheet's Leave item. */

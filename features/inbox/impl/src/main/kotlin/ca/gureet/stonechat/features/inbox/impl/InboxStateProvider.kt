@@ -8,6 +8,7 @@
 package ca.gureet.stonechat.features.inbox.impl
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.inbox.impl.model.InboxBanner
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChip
 import ca.gureet.stonechat.features.inbox.impl.model.InboxChipSelection
@@ -105,6 +106,7 @@ internal fun anInboxState(
     banner: InboxBanner? = null,
     requests: InboxRequests? = null,
     favourites: ImmutableList<InboxRow> = persistentListOf(),
+    favouritesSize: FavouritesSize = FavouritesSize.Automatic,
     search: InboxSearchState = anInboxSearchState(isActive = false),
 ) = InboxState(
     currentUser = MatrixUser(userId = UserId("@user:example.org"), displayName = "Sam"),
@@ -116,6 +118,7 @@ internal fun anInboxState(
     banner = banner,
     requests = requests,
     favourites = favourites,
+    favouritesSize = favouritesSize,
     search = search,
     leaveRoomState = aPreviewLeaveRoomState(),
     eventSink = {},
@@ -127,7 +130,7 @@ internal fun aPreviewLeaveRoomState(): LeaveRoomState = object : LeaveRoomState 
 }
 
 /**
- * M8a: up to eight favourites: unread ones with the dot (the first, a direct chat, and the sixth), badges (icon and
+ * M8a: up to sixteen favourites: unread ones with the dot (the first, a direct chat, and the sixth), badges (icon and
  * letter), a chat with no badge and a long name that ellipsises.
  */
 internal fun previewFavourites(count: Int): ImmutableList<InboxRow> = listOf(
@@ -150,6 +153,14 @@ internal fun previewFavourites(count: Int): ImmutableList<InboxRow> = listOf(
     ),
     anInboxRow(id = 47, name = "Work"),
     anInboxRow(id = 48, name = "Neighbourhood", network = WHATSAPP),
+    anInboxRow(id = 49, name = "Carol", isDm = true, network = SIGNAL),
+    anInboxRow(id = 50, name = "Football", network = WHATSAPP),
+    anInboxRow(id = 51, name = "Dan", isDm = true),
+    anInboxRow(id = 52, name = "Allotment", network = WHATSAPP),
+    anInboxRow(id = 53, name = "Erin", isDm = true, network = SIGNAL),
+    anInboxRow(id = 54, name = "Choir"),
+    anInboxRow(id = 55, name = "Frank", isDm = true, network = WHATSAPP),
+    anInboxRow(id = 56, name = "Holiday", network = SIGNAL),
 ).take(count).toImmutableList()
 
 private val WHATSAPP = InboxNetwork(networkId = "whatsapp", name = "WhatsApp", iconMxcUrl = "mxc://example.org/whatsapp")

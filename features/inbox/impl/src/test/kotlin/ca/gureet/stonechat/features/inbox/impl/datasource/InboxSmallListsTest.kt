@@ -200,7 +200,7 @@ class InboxSmallListsTest {
     }
 
     @Test
-    fun `favourites - joined favourites only, in the SDK's order, at most eight, with badges`() = runTest {
+    fun `favourites - joined favourites only, in the SDK's order, at most sixteen, with badges`() = runTest {
         var pageSize = 0
         val summaries = MutableStateFlow<List<RoomSummary>>(emptyList())
         val roomList = FakeDynamicRoomList(summaries = summaries)
@@ -208,13 +208,13 @@ class InboxSmallListsTest {
         val dataSource = createFavourites(FakeRoomListService(createRoomListLambda = { size -> pageSize = size; roomList }), roomOrigins = origins)
         dataSource.launchIn(backgroundScope)
         dataSource.rows.test {
-            summaries.value = listOf(joined(1, isFavorite = false), invite(2)) + (3..12).map { joined(it, isFavorite = true) }
+            summaries.value = listOf(joined(1, isFavorite = false), invite(2)) + (3..20).map { joined(it, isFavorite = true) }
             val rows = firstRows(this)
-            assertThat(rows.map { it.roomId }).containsExactlyElementsIn((3..10).map(::roomId)).inOrder()
+            assertThat(rows.map { it.roomId }).containsExactlyElementsIn((3..18).map(::roomId)).inOrder()
             assertThat(rows.first().network?.name).isEqualTo("WhatsApp")
             cancelAndIgnoreRemainingEvents()
         }
-        assertThat(pageSize).isEqualTo(8)
+        assertThat(pageSize).isEqualTo(16)
     }
 
     @Test

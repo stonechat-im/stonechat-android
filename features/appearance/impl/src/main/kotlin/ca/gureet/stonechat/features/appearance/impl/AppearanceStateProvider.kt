@@ -8,6 +8,8 @@
 package ca.gureet.stonechat.features.appearance.impl
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.appearance.impl.icon.LauncherIcon
 import io.element.android.compound.theme.Theme
 
@@ -23,6 +25,10 @@ class AppearanceStateProvider : PreviewParameterProvider<AppearanceState> {
             anAppearanceState(theme = Theme.System, showThemeDialog = true),
             // 3: an icon switch that failed.
             anAppearanceState(launcherIcon = LauncherIcon.Graphite, iconSwitchFailed = true),
+            // 4: large favourites, sixteen shown, with the Size dialog open.
+            anAppearanceState(favourites = FavouritesDisplay(FavouritesSize.Large, 16), favouritesDialog = FavouritesDialog.Size),
+            // 5: the Number shown dialog open.
+            anAppearanceState(favouritesDialog = FavouritesDialog.Count),
         )
 }
 
@@ -31,11 +37,15 @@ fun anAppearanceState(
     launcherIcon: LauncherIcon = LauncherIcon.Coral,
     showThemeDialog: Boolean = false,
     iconSwitchFailed: Boolean = false,
+    favourites: FavouritesDisplay = FavouritesDisplay(),
+    favouritesDialog: FavouritesDialog? = null,
     eventSink: (AppearanceEvent) -> Unit = {},
 ) = AppearanceState(
     theme = theme,
     launcherIcon = launcherIcon,
     showThemeDialog = showThemeDialog,
     iconSwitchFailed = iconSwitchFailed,
+    favourites = favourites,
+    favouritesDialog = favouritesDialog,
     eventSink = eventSink,
 )

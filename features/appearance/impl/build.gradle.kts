@@ -8,7 +8,7 @@ import extension.testCommonDependencies
  * Please see LICENSE files in the repository root for full details.
  */
 
-// M13a: the Appearance screen (theme and launcher icon) and the launcher icon switch.
+// M13a: the Appearance screen (theme, launcher icon and favourites), the launcher icon switch and the favourites settings.
 plugins {
     id("io.element.android-compose-library")
 }
@@ -35,7 +35,9 @@ dependencies {
     implementation(projects.appicon.stonechat)
     // The icon setting is checked against the launcher aliases at every start (an androidx.startup initializer, merged into the app's provider).
     implementation(libs.androidx.startup)
+    implementation(libs.androidx.datastore.preferences)
 
     testCommonDependencies(libs)
+    testImplementation(projects.features.appearance.test)
     testImplementation(projects.libraries.preferences.test)
 }
