@@ -9,6 +9,7 @@ package ca.gureet.stonechat.features.networks.impl.client
 
 import ca.gureet.stonechat.features.networks.impl.discovery.isUnsafePathSegment
 import ca.gureet.stonechat.features.networks.impl.discovery.sanitizeBridgeUrl
+import ca.gureet.stonechat.features.networks.impl.http.MAX_ANSWER_BYTES
 import ca.gureet.stonechat.features.networks.impl.http.awaitAnswer
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.matrix.api.core.UserId
@@ -31,6 +32,9 @@ import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "StonechatBridges"
+
+/** M17: a contact list or a search answer: a few hundred bytes a person, so tens of thousands of people. */
+private const val MAX_PEOPLE_ANSWER_BYTES = 8L * 1024L * 1024L
 private val JSON_MEDIA_TYPE = "application/json".toMediaType()
 
 /** The calls the login screens and the Networks screen make. [ProvisioningClient] in the app, a fake in tests. */
@@ -91,7 +95,7 @@ internal class ProvisioningClient(
     private val waitHttpClient: OkHttpClient,
     private val allowCleartext: Boolean,
     private val isDiscovered: (String) -> Boolean,
-) : BridgeLoginApi {
+) : BridgeLoginApi, BridgeChatApi {
     private val versions = ConcurrentHashMap<String, ApiVersion>()
 
     /** The API version this client settled on for a bridge, or null before the first answer. */
@@ -193,6 +197,53 @@ internal class ProvisioningClient(
         deserializer = null,
     )
 
+    /** M17: only in v3. */
+    override suspend fun chatCapabilities(bridgeUrl: String): BridgeResult<ChatCapabilities> = execute(
+        bridgeUrl = bridgeUrl,
+        operation = "capabilities",
+        method = "GET",
+        segments = listOf(ApiVersion.V3.path, "capabilities"),
+        deserializer = CapabilitiesDto.serializer(),
+    ).map { it.toChatCapabilities() }
+
+    /** M17: only in v3. On the wait client, with room for a long address book. */
+    override suspend fun contacts(bridgeUrl: String, loginId: String): BridgeResult<List<BridgeUser>> = execute(
+        bridgeUrl = bridgeUrl,
+        operation = "contacts",
+        method = "GET",
+        segments = listOf(ApiVersion.V3.path, "contacts"),
+        query = listOf("login_id" to loginId),
+        deserializer = ContactListDto.serializer(),
+        wait = true,
+        maxAnswerBytes = MAX_PEOPLE_ANSWER_BYTES,
+    ).map { dto -> dto.contacts.orEmpty().mapNotNull { it?.toBridgeUser() } }
+
+    /** M17: only in v3. On the wait client: the bridge asks the remote network. [query] is never logged. */
+    override suspend fun searchUsers(bridgeUrl: String, loginId: String, query: String): BridgeResult<List<BridgeUser>> = execute(
+        bridgeUrl = bridgeUrl,
+        operation = "search_users",
+        method = "POST",
+        segments = listOf(ApiVersion.V3.path, "search_users"),
+        query = listOf("login_id" to loginId),
+        body = JsonObject(mapOf("query" to JsonPrimitive(query))).toString(),
+        deserializer = SearchResultsDto.serializer(),
+        wait = true,
+        maxAnswerBytes = MAX_PEOPLE_ANSWER_BYTES,
+    ).map { dto -> dto.results.orEmpty().mapNotNull { it?.toBridgeUser() } }
+
+    /** M17: only in v3. On the wait client: the bridge may backfill the chat before it answers. */
+    override suspend fun createDm(bridgeUrl: String, loginId: String, identifier: String): BridgeResult<BridgeUser> = execute(
+        bridgeUrl = bridgeUrl,
+        operation = "create_dm",
+        method = "POST",
+        segments = listOf(ApiVersion.V3.path, "create_dm", identifier),
+        query = listOf("login_id" to loginId),
+        body = "",
+        deserializer = BridgeUserDto.serializer(),
+        wait = true,
+    ).validate { it.toBridgeUser()?.dmRoomId != null }
+        .map { checkNotNull(it.toBridgeUser()) }
+
     private suspend fun submitStep(
         bridgeUrl: String,
         step: LoginStep,
@@ -241,6 +292,7 @@ internal class ProvisioningClient(
         wait: Boolean = false,
         /** Only for [probeWhoami]: an https bridge the user confirmed but that is not allowed yet. */
         unlisted: Boolean = false,
+        maxAnswerBytes: Long = MAX_ANSWER_BYTES,
     ): BridgeResult<T> {
         val url = buildUrl(bridgeUrl, segments, query, unlisted)
         if (url == null) {
@@ -266,7 +318,7 @@ internal class ProvisioningClient(
                 return BridgeResult.Failure(BridgeError.Unauthorised)
             }
             val (status, text) = try {
-                (if (wait) waitHttpClient else httpClient).newCall(request).awaitAnswer().let { it.code to it.body }
+                (if (wait) waitHttpClient else httpClient).newCall(request).awaitAnswer(maxAnswerBytes).let { it.code to it.body }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InterruptedIOException) {

@@ -82,6 +82,13 @@ build_bridge_from_source() {
     "$login_go"
   echo "--- patched cookie flows (M15):" >&2
   grep -nE 'localhost:29330|CookieDomain' "$login_go" >&2 || echo "  (nothing matched: the cookie flows still point at random.mau.fi)" >&2
+  # M17: a contact list, a search and the capabilities that announce them, so that the app's New chat screen has
+  # something to run against. Our own file (dummy/stonechat_people.go) is added to the rig's copy of the source.
+  cp "$HERE/dummy/stonechat_people.go" "$RIG/src/dummybridge/pkg/connector/"
+  local connector_go="$RIG/src/dummybridge/pkg/connector/connector.go"
+  sed -i -E 's#return &bridgev2\.NetworkGeneralCapabilities\{\}#return stonechatCapabilities()#' "$connector_go"
+  echo "--- patched capabilities (M17):" >&2
+  grep -n 'stonechatCapabilities()' "$connector_go" >&2 || echo "  (nothing matched: the bridge announces no capabilities)" >&2
   if ! docker build --progress=plain -f "$RIG/src/dummybridge/cmd/dummybridge/Dockerfile" -t rig-dummybridge:local "$RIG/src/dummybridge" > "$RIG/build-bridge.log" 2>&1; then
     tail -n 60 "$RIG/build-bridge.log" >&2
     return 1

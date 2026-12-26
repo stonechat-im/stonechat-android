@@ -14,6 +14,8 @@ End-to-bridge encryption is allowed but not on by default (`encryption` in the g
 
 The bridge makes 3 chats (`network.automation.portals` in the generated config) when a login connects. `bridge.personal_filtering_spaces` is `true`, so it also makes the user's personal space.
 
+The rig adds one file of its own to that source, `dummy/stonechat_people.go`: a contact list of two made-up people, a search over it and the capabilities that announce them, so that the app's New chat screen has something to run against. The published image does not have them.
+
 Why the bridge is built from source: the image `ghcr.io/beeper/dummybridge:latest` that its readme names is from August 2024 and has no `/v4` provisioning endpoints. `RIG_BRIDGE_SOURCE=published` uses it anyway.
 
 ## Start it

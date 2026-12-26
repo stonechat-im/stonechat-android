@@ -8,6 +8,8 @@
 
 package io.element.android.features.messages.impl.fixtures
 
+import ca.gureet.stonechat.features.messages.shields.BridgeShields
+import ca.gureet.stonechat.features.networks.test.FakeRoomOrigins
 import io.element.android.features.messages.impl.messagesummary.FakeMessageSummaryFormatter
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactory
 import io.element.android.features.messages.impl.timeline.factories.TimelineItemsFactoryConfig
@@ -38,6 +40,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.permalink.FakePermalinkParser
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.mediaviewer.test.util.FileExtensionExtractorWithoutValidation
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -107,6 +110,8 @@ internal fun TestScope.aTimelineItemsFactory(
             ),
         ),
         timelineItemGrouper = TimelineItemGrouper(),
+        // STONECHAT (F02): no bridge detected, so every item passes unchanged.
+        bridgeShields = BridgeShields(FakeJoinedRoom(), FakeRoomOrigins()),
         config = config
     )
 }

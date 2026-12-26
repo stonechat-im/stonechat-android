@@ -132,6 +132,18 @@ class DefaultRoomOriginsTest {
     }
 
     @Test
+    fun `bridge bots come from the tree and the bridge info, never from a manual tag`() = runTest {
+        registry.networks.value = listOf(aNetwork(), telegramNetwork)
+        val origins = origins()
+        registry.roomBadges.value = mapOf(room(1) to whatsapp, room(4) to whatsapp)
+        store.put(room(2), found(telegramInfo()))
+        origins.setManual(room(3), ManualTag.Network("whatsapp"))
+        origins.setManual(room(4), ManualTag.None)
+        runCurrent()
+        assertThat(origins.bridgeBots.value).containsExactly(room(1), setOf(bot), room(2), setOf(telegramBot))
+    }
+
+    @Test
     fun `a network the registry knows keeps the registry's name and icon`() = runTest {
         val origins = origins()
         store.put(room(1), found(info("whatsapp", "Not the real name")))

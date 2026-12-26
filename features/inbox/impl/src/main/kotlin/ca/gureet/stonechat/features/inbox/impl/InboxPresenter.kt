@@ -17,6 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import ca.gureet.stonechat.features.appearance.api.FavouritesDisplay
+import ca.gureet.stonechat.features.appearance.api.FavouritesSettings
+import ca.gureet.stonechat.features.appearance.api.FavouritesSize
 import ca.gureet.stonechat.features.inbox.impl.actions.InboxRoomActions
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxDataSource
 import ca.gureet.stonechat.features.inbox.impl.datasource.InboxFavouritesDataSource
@@ -89,6 +92,8 @@ class InboxPresenter(
     private val leaveRoomPresenter: Presenter<LeaveRoomState>,
     // M14: the push banner.
     private val pushStatusService: PushStatusService,
+    // The favourites' size and how many show, set on the Appearance screen.
+    private val favouritesSettings: FavouritesSettings,
 ) : Presenter<InboxState> {
     @Composable
     override fun present(): InboxState {
@@ -153,8 +158,13 @@ class InboxPresenter(
         )
 
         // M8a: the favourites grid and the Requests row.
-        val favourites by produceState<ImmutableList<InboxRow>>(initialValue = persistentListOf()) {
+        val allFavourites by produceState<ImmutableList<InboxRow>>(initialValue = persistentListOf()) {
             favouritesDataSource.rows.collect { value = it }
+        }
+        // Nothing until the setting is read, so the grid is not drawn in one size and then another.
+        val favouritesDisplay by favouritesSettings.display.collectAsState(initial = null as FavouritesDisplay?)
+        val favourites = remember(allFavourites, favouritesDisplay?.count) {
+            allFavourites.take(favouritesDisplay?.count ?: 0).toImmutableList()
         }
         // Audit A01-5: the grid is on screen whatever the list's range is, so its rooms' networks are asked for too.
         LaunchedEffect(favourites) {
@@ -342,6 +352,7 @@ class InboxPresenter(
             banner = banner,
             requests = requests,
             favourites = favourites,
+            favouritesSize = favouritesDisplay?.size ?: FavouritesSize.Automatic,
             search = searchState,
             leaveRoomState = leaveRoomState,
             eventSink = ::handleEvent,
