@@ -17,6 +17,7 @@ import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
 import io.element.android.libraries.architecture.callback
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.matrix.api.core.RoomId
 
 @ContributesNode(SessionScope::class)
 @AssistedInject
@@ -27,6 +28,7 @@ class NetworksListNode(
 ) : Node(buildContext, plugins = plugins) {
     interface Callback : Plugin {
         fun openLogin(bridgeUrl: String, existingLoginId: String?)
+        fun openRoom(roomId: RoomId)
     }
 
     private val callback: Callback = callback()
@@ -38,6 +40,7 @@ class NetworksListNode(
             state = state,
             onBackClick = ::navigateUp,
             onConnect = callback::openLogin,
+            onOpenRoom = callback::openRoom,
             modifier = modifier,
         )
     }

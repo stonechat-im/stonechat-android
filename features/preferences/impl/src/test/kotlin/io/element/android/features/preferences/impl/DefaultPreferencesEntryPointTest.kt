@@ -70,6 +70,8 @@ class DefaultPreferencesEntryPointTest {
             override fun navigateToBugReport() = lambdaError()
             override fun navigateToSecureBackup() = lambdaError()
             override fun navigateToRoomNotificationSettings(roomId: RoomId) = lambdaError()
+            // STONECHAT: the new callback.
+            override fun navigateToRoom(roomId: RoomId) = lambdaError()
             override fun navigateToEvent(roomId: RoomId, eventId: EventId) = lambdaError()
         }
         val params = PreferencesEntryPoint.Params(

@@ -10,6 +10,7 @@ package ca.gureet.stonechat.features.networks.impl.list
 import app.cash.turbine.TurbineTestContext
 import ca.gureet.stonechat.features.networks.api.DiscoveryOutcome
 import ca.gureet.stonechat.features.networks.api.RefreshResult
+import ca.gureet.stonechat.features.networks.impl.botchat.BotChatOpener
 import ca.gureet.stonechat.features.networks.impl.client.BridgeError
 import ca.gureet.stonechat.features.networks.impl.client.BridgeResult
 import ca.gureet.stonechat.features.networks.impl.di.FakeNetworksBackend
@@ -17,6 +18,7 @@ import ca.gureet.stonechat.features.networks.impl.manual.AddBridgeResult
 import ca.gureet.stonechat.features.networks.impl.manual.MAX_MANUAL_BRIDGES
 import ca.gureet.stonechat.features.networks.test.aNetwork
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +37,11 @@ private suspend fun TurbineTestContext<NetworksListState>.awaitState(predicate: 
     }
 }
 
+private fun presenter(
+    backend: FakeNetworksBackend,
+    botChats: BotChatOpener = BotChatOpener { null },
+) = NetworksScreenPresenter(backend, botChats)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class NetworksListPresenterTest {
     private val connected = aNetwork(bridgeUrl = WHATSAPP)
@@ -43,7 +50,7 @@ class NetworksListPresenterTest {
     @Test
     fun `opening the screen refreshes once and shows the groups`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected, available))
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             assertThat(state.connected.map { it.networkName }).containsExactly("WhatsApp")
             assertThat(state.available.map { it.networkName }).containsExactly("Telegram")
@@ -59,7 +66,7 @@ class NetworksListPresenterTest {
         val backend = FakeNetworksBackend()
         backend.refreshGate = CompletableDeferred()
         backend.refreshResult = RefreshResult(discovery = DiscoveryOutcome.COULD_NOT_ASK)
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             assertThat(awaitItem().emptyReason).isEqualTo(EmptyReason.LOADING)
             backend.refreshGate?.complete(Unit)
             val couldNotAsk = awaitState { it.emptyReason == EmptyReason.COULD_NOT_ASK }
@@ -74,7 +81,7 @@ class NetworksListPresenterTest {
     fun `a refresh that leaves work asks the session to carry on`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected))
         backend.refreshResult = RefreshResult(discovery = DiscoveryOutcome.FOUND, bridgeCount = 1, spacesPending = 1)
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             cancelAndIgnoreRemainingEvents()
         }
@@ -88,7 +95,7 @@ class NetworksListPresenterTest {
         val second = CompletableDeferred<Unit>()
         backend.refreshGates += first
         backend.refreshGates += second
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val opened = awaitState { it.isRefreshing }
             val row = opened.connected.single()
             opened.eventSink(NetworksListEvent.AskDisconnect(row))
@@ -109,7 +116,7 @@ class NetworksListPresenterTest {
     fun `disconnecting logs out of the login after the confirmation, and a failure is shown`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected))
         backend.loginApi.logoutResult = BridgeResult.Failure(BridgeError.Unreachable)
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             val row = state.connected.single()
             // Without the confirmation dialog, nothing happens.
@@ -132,7 +139,7 @@ class NetworksListPresenterTest {
     @Test
     fun `an http address is refused before any confirmation`() = runTest {
         val backend = FakeNetworksBackend()
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitItem().eventSink(NetworksListEvent.AddBridge)
             val entering = awaitState { it.dialog is NetworksDialog.EnterBridgeAddress }
             entering.eventSink(NetworksListEvent.SubmitBridgeAddress("http://bridges.example.org/telegram"))
@@ -145,7 +152,7 @@ class NetworksListPresenterTest {
     @Test
     fun `an address without a scheme is taken as https and must be confirmed`() = runTest {
         val backend = FakeNetworksBackend(isListedResult = { false })
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitItem().eventSink(NetworksListEvent.SubmitBridgeAddress("  bridges.example.org/telegram "))
             awaitState { it.dialog == NetworksDialog.ConfirmBridgeAddress(TELEGRAM) }
             cancelAndIgnoreRemainingEvents()
@@ -157,7 +164,7 @@ class NetworksListPresenterTest {
     fun `with the most manual bridges already added, a new address is refused before any confirmation`() = runTest {
         val backend = FakeNetworksBackend(isListedResult = { false })
         backend.manualBridgeUrls.value = List(MAX_MANUAL_BRIDGES) { "https://bridges.example.org/manual-$it" }
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitItem().eventSink(NetworksListEvent.SubmitBridgeAddress(TELEGRAM))
             awaitState { it.dialog == NetworksDialog.EnterBridgeAddress(TELEGRAM, AddressError.TOO_MANY) }
             cancelAndIgnoreRemainingEvents()
@@ -168,7 +175,7 @@ class NetworksListPresenterTest {
     @Test
     fun `an address already on the list is refused`() = runTest {
         val backend = FakeNetworksBackend(isListedResult = { it == TELEGRAM })
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitItem().eventSink(NetworksListEvent.SubmitBridgeAddress(TELEGRAM))
             awaitState { it.dialog == NetworksDialog.EnterBridgeAddress(TELEGRAM, AddressError.ALREADY_LISTED) }
             cancelAndIgnoreRemainingEvents()
@@ -179,7 +186,7 @@ class NetworksListPresenterTest {
     fun `a confirmed address is added once, then the list is refreshed`() = runTest {
         val backend = FakeNetworksBackend(isListedResult = { false })
         backend.addGate = CompletableDeferred()
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val start = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             // A confirmation the user was never shown is ignored.
             start.eventSink(NetworksListEvent.ConfirmBridgeAddress(TELEGRAM))
@@ -204,7 +211,7 @@ class NetworksListPresenterTest {
     fun `a bridge for another homeserver is refused with its own message`() = runTest {
         val backend = FakeNetworksBackend(isListedResult = { false })
         backend.addResult = { AddBridgeResult.OtherHomeserver }
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             awaitItem().eventSink(NetworksListEvent.SubmitBridgeAddress(TELEGRAM))
             awaitState { it.dialog is NetworksDialog.ConfirmBridgeAddress }.eventSink(NetworksListEvent.ConfirmBridgeAddress(TELEGRAM))
             awaitState { it.dialog == NetworksDialog.Error(NetworksError.OTHER_HOMESERVER) }
@@ -217,7 +224,7 @@ class NetworksListPresenterTest {
     fun `removing a bridge added by hand takes it off the list and refreshes`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected, available))
         backend.manualBridgeUrls.value = listOf(TELEGRAM)
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             val manualRow = state.available.single()
             assertThat(manualRow.isManual).isTrue()
@@ -235,7 +242,7 @@ class NetworksListPresenterTest {
     @Test
     fun `selecting a row opens its sheet, and asking to disconnect closes it`() = runTest {
         val backend = FakeNetworksBackend(listOf(connected))
-        NetworksScreenPresenter(backend).test {
+        presenter(backend).test {
             val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
             val row = state.connected.single()
             state.eventSink(NetworksListEvent.SelectRow(row))
@@ -244,6 +251,49 @@ class NetworksListPresenterTest {
             assertThat(asking.selectedRow).isNull()
             asking.eventSink(NetworksListEvent.CloseDialog)
             awaitState { it.dialog == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `messaging the bot closes the sheet, finds the chat once, and hands it to the view`() = runTest {
+        val backend = FakeNetworksBackend(listOf(connected))
+        val asked = mutableListOf<String>()
+        val found = CompletableDeferred<RoomId?>()
+        val botChats = BotChatOpener { bridgeUrl ->
+            asked += bridgeUrl
+            found.await()
+        }
+        presenter(backend, botChats).test {
+            val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
+            val row = state.connected.single()
+            assertThat(row.canMessageBot).isTrue()
+            state.eventSink(NetworksListEvent.SelectRow(row))
+            val sheet = awaitState { it.selectedRow == row }
+            sheet.eventSink(NetworksListEvent.MessageBot(row))
+            // A second tap while the chat is being found.
+            sheet.eventSink(NetworksListEvent.MessageBot(row))
+            val working = awaitState { it.dialog == NetworksDialog.Working }
+            assertThat(working.selectedRow).isNull()
+            assertThat(working.botChatToOpen).isNull()
+            found.complete(RoomId("!bot:example.org"))
+            val ready = awaitState { it.botChatToOpen != null && it.dialog == null }
+            assertThat(ready.botChatToOpen).isEqualTo(RoomId("!bot:example.org"))
+            ready.eventSink(NetworksListEvent.BotChatOpened)
+            awaitState { it.botChatToOpen == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(asked).containsExactly(WHATSAPP)
+    }
+
+    @Test
+    fun `a bot chat that cannot be opened is reported`() = runTest {
+        val backend = FakeNetworksBackend(listOf(connected))
+        presenter(backend).test {
+            val state = awaitState { !it.isRefreshing && backend.refreshCount == 1 }
+            state.eventSink(NetworksListEvent.MessageBot(state.connected.single()))
+            val failed = awaitState { it.dialog == NetworksDialog.Error(NetworksError.BOT_CHAT_FAILED) }
+            assertThat(failed.botChatToOpen).isNull()
             cancelAndIgnoreRemainingEvents()
         }
     }

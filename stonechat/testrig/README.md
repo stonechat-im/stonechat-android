@@ -10,7 +10,11 @@ A throwaway Matrix server with a test bridge, started in containers, so that lat
 | `rig-proxy` | nginx. Serves `/.well-known/matrix/mautrix` and passes everything else to Tuwunel | `127.0.0.1:8008` (this is the homeserver URL) |
 | `rig-bridge` | [beeper/dummybridge](https://github.com/beeper/dummybridge), a mautrix bridgev2 echo bridge with password, cookies, local storage, display-and-wait and WebAuthn logins. Built from source each run. SQLite database inside the container, so there is no database server | `127.0.0.1:29320` (the bridge URL the well-known file lists) |
 
+End-to-bridge encryption is allowed but not on by default (`encryption` in the generated config), so the bot can read an encrypted chat and the bridge's own chats stay unencrypted.
+
 The bridge makes 3 chats (`network.automation.portals` in the generated config) when a login connects. `bridge.personal_filtering_spaces` is `true`, so it also makes the user's personal space.
+
+The rig adds one file of its own to that source, `dummy/stonechat_people.go`: a contact list of two made-up people, a search over it and the capabilities that announce them, so that the app's New chat screen has something to run against. The published image does not have them.
 
 Why the bridge is built from source: the image `ghcr.io/beeper/dummybridge:latest` that its readme names is from August 2024 and has no `/v4` provisioning endpoints. `RIG_BRIDGE_SOURCE=published` uses it anyway.
 

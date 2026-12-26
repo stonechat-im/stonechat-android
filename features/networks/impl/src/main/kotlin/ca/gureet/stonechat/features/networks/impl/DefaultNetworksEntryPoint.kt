@@ -16,8 +16,12 @@ import io.element.android.libraries.di.SessionScope
 
 @ContributesBinding(SessionScope::class)
 class DefaultNetworksEntryPoint : NetworksEntryPoint {
-    override fun createNode(parentNode: Node, buildContext: BuildContext): Node {
-        return parentNode.createNode<NetworksFlowNode>(buildContext)
+    override fun createNode(
+        parentNode: Node,
+        buildContext: BuildContext,
+        callback: NetworksEntryPoint.Callback,
+    ): Node {
+        return parentNode.createNode<NetworksFlowNode>(buildContext, plugins = listOf(callback))
     }
 
     override fun createFirstRunNode(

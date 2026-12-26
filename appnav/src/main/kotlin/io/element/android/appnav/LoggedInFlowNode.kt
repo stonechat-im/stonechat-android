@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import ca.gureet.stonechat.features.inbox.api.InboxEntryPoint
 import ca.gureet.stonechat.features.networks.api.NetworksSessionStarter
+import ca.gureet.stonechat.features.networks.api.NewChatEntryPoint
 import com.bumble.appyx.core.composable.PermanentChild
 import com.bumble.appyx.core.lifecycle.subscribe
 import com.bumble.appyx.core.modality.BuildContext
@@ -131,7 +132,8 @@ class LoggedInFlowNode(
     // STONECHAT: Stonechat's inbox (features/inbox) replaces Element's home screen. It takes the same HomeEntryPoint.Callback.
     private val homeEntryPoint: InboxEntryPoint,
     private val preferencesEntryPoint: PreferencesEntryPoint,
-    private val startChatEntryPoint: StartChatEntryPoint,
+    // STONECHAT: M17 New chat offers the linked networks before Element's Start chat.
+    private val newChatEntryPoint: NewChatEntryPoint,
     private val appNavigationStateService: AppNavigationStateService,
     private val secureBackupEntryPoint: SecureBackupEntryPoint,
     private val secureBackupRecoveryKeyEntryPoint: SecureBackupRecoveryKeyEntryPoint,
@@ -493,6 +495,13 @@ class LoggedInFlowNode(
                         }
                     }
 
+                    // STONECHAT: the chat with a bridge's bot, over Settings so that Back returns to Networks.
+                    override fun navigateToRoom(roomId: RoomId) {
+                        lifecycleScope.launch {
+                            attachRoom(roomIdOrAlias = roomId.toRoomIdOrAlias(), clearBackstack = false)
+                        }
+                    }
+
                     override fun navigateToEvent(roomId: RoomId, eventId: EventId) {
                         lifecycleScope.launch {
                             attachRoom(
@@ -522,7 +531,8 @@ class LoggedInFlowNode(
                     }
                 }
 
-                startChatEntryPoint.createNode(
+                // STONECHAT: M17 Stonechat's New chat, which leads on to Element's for Matrix.
+                newChatEntryPoint.createNode(
                     parentNode = this,
                     buildContext = buildContext,
                     callback = callback,

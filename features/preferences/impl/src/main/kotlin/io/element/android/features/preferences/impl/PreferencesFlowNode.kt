@@ -444,7 +444,10 @@ class PreferencesFlowNode(
             }
             // STONECHAT: the Networks screen.
             NavTarget.Networks -> {
-                networksEntryPoint.createNode(this, buildContext)
+                val networksCallback = object : NetworksEntryPoint.Callback {
+                    override fun openRoom(roomId: RoomId) = callback.navigateToRoom(roomId)
+                }
+                networksEntryPoint.createNode(this, buildContext, networksCallback)
             }
             // STONECHAT (M14)
             NavTarget.PushSetup -> pushEntryPoint.createSetupNode(this, buildContext)
