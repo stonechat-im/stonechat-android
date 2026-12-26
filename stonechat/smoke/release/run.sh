@@ -5,7 +5,8 @@
 # Please see LICENSE files in the repository root for full details.
 
 # Runs on the booted emulator, like ../run_on_emulator.sh but for the release APK: one flow, and on a failure what is on
-# screen and the app's crash lines. The stack traces are shrunk names: read them with the build's mapping.txt.
+# screen, the app's crash lines and, if it is still running, what its main thread is doing (a freeze leaves no crash
+# and no screen dump). The open-source build is shrunk but not renamed, so the stack traces read as they are.
 #
 # Inputs (environment): SMOKE_APK_DIR, SMOKE_HOMESERVER_URL, SMOKE_USERNAME, SMOKE_PASSWORD, SMOKE_CHAT1.
 set -u
@@ -45,6 +46,14 @@ echo "--- screen at the end"
 python3 -I "$HERE/../screen_text.py" "$OUT/ui-release.xml"
 
 kill "$LOGCAT_PID" 2>/dev/null
+# Only stack frames. Needs a rootable emulator image; after the log is closed, because "adb root" restarts adb.
+PID=$(adb shell pidof "$APP" | tr -d '\r')
+if [ $RC -ne 0 ] && [ -n "$PID" ]; then
+  echo "=== main thread of the app"
+  adb root > /dev/null 2>&1
+  adb wait-for-device
+  timeout 60 adb shell debuggerd -j "$PID" | grep -A 40 '^"main" ' | sed '/^$/q' | cut -c1-200
+fi
 # Never print lines that could hold a token or password.
 SAFE='access_token|authorization|password'
 echo "=== crashes"
