@@ -15,6 +15,13 @@ plugins {
 
 android {
     namespace = "ca.gureet.stonechat.features.inbox.impl"
+
+    // Compose tests need the merged manifest (it declares their host activity) and the module's resources.
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 setupDependencyInjection()

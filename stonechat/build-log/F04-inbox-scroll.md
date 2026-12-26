@@ -11,7 +11,8 @@ An inbox row no longer builds its swipe background (the accent strip with its ic
 A release build (R8 on, not debuggable) for comparing speed against the debug build: `.github/workflows/stonechat-release-test.yml` builds it, signed with the repository's debug key, and checks on an emulator that it starts, signs in, opens a chat and sends a message.
 
 ## How it was verified
-ktlint 1.8.0 on the changed files: clean. CI: not run yet.
+ktlint 1.8.0 on the changed files: clean.
+CI, first run on the pull request: the three new swipe tests failed (the other 109 inbox tests passed) because the inbox module did not give unit tests its Android resources and manifest. Fixed in the module's build file; the run with the fix is pending. The release build was still running.
 Not verified: a phone; how much faster scrolling is (not measured).
 
 ## Changes
