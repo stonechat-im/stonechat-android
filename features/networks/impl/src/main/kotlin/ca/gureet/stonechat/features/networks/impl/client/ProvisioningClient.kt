@@ -320,7 +320,7 @@ internal class ProvisioningClient(
                 (if (wait) waitHttpClient else httpClient).newCall(request).awaitAnswer(maxAnswerBytes).let { it.code to it.body }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: InterruptedIOException) {
+            } catch (_: InterruptedIOException) {
                 Timber.tag(TAG).d("$operation ${url.host}: timed out")
                 return BridgeResult.Failure(BridgeError.TimedOut)
             } catch (e: IOException) {
@@ -351,18 +351,18 @@ internal class ProvisioningClient(
         if (deserializer == null) return BridgeResult.Success(Unit as T)
         return try {
             BridgeResult.Success(BridgeJson.decodeFromString(deserializer, text))
-        } catch (e: SerializationException) {
+        } catch (_: SerializationException) {
             BridgeResult.Failure(BridgeError.MalformedAnswer)
-        } catch (e: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             BridgeResult.Failure(BridgeError.MalformedAnswer)
         }
     }
 
     private fun parseError(text: String): ErrorDto? = try {
         BridgeJson.decodeFromString(ErrorDto.serializer(), text)
-    } catch (e: SerializationException) {
+    } catch (_: SerializationException) {
         null
-    } catch (e: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         null
     }
 

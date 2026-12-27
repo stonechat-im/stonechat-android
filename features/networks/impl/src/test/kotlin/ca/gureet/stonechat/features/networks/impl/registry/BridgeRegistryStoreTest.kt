@@ -95,7 +95,7 @@ class BridgeRegistryStoreTest {
     @Test
     fun `a corrupted file is ignored`() = runTest {
         file.parentFile!!.mkdirs()
-        file.writeText("{\"version\": 1, \"networks\": [{\"bridge_url\": 3")
+        file.writeText("""{"version": 1, "networks": [{"bridge_url": 3""")
         assertThat(store().load()).isNull()
         file.writeText("\u0000\u0001 not json")
         assertThat(store().load()).isNull()

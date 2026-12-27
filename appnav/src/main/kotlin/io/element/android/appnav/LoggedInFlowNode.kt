@@ -163,7 +163,7 @@ class LoggedInFlowNode(
     private val createRoomEntryPoint: CreateRoomEntryPoint,
     private val activeLiveLocationShareManager: ActiveLiveLocationShareManager,
     private val locationService: LocationService,
-    private val loggedInEventProcessorFactory: LoggedInEventProcessor.Factory,
+    loggedInEventProcessorFactory: LoggedInEventProcessor.Factory,
     // STONECHAT: starts the networks work (bridge spaces and chat invites) for this session. See features/networks.
     private val networksSessionStarter: NetworksSessionStarter,
 ) : BaseFlowNode<LoggedInFlowNode.NavTarget>(

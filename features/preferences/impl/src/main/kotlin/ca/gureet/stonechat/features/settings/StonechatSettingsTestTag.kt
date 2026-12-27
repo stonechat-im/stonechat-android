@@ -14,6 +14,7 @@ object StonechatSettingsTestTag {
 
     /** M13a's tag, kept so its smoke flows still find the row. */
     const val APPEARANCE = "stonechat-settings-appearance"
+    const val MESSAGE_TEXT_SIZE = "stonechat-settings-message-text-size"
     const val MEDIA = "stonechat-settings-media"
     const val PRIVACY = "stonechat-settings-privacy"
     const val ABOUT = "stonechat-settings-about"

@@ -111,10 +111,9 @@ internal fun ControlsSheetPreview() = ElementPreview {
         Button(text = "Disabled", onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth())
         Button(text = "With icon, medium", onClick = {}, size = ButtonSize.Medium, leadingIcon = IconSource.Vector(CompoundIcons.Plus()))
         Label("Text field, search field, invalid field")
-        TextField(value = "Some text", onValueChange = {}, label = "Label", supportingText = "Supporting text", modifier = Modifier.fillMaxWidth())
+        TextField(state = rememberTextFieldState("Some text"), label = "Label", supportingText = "Supporting text", modifier = Modifier.fillMaxWidth())
         TextField(
-            value = "Wrong",
-            onValueChange = {},
+            state = rememberTextFieldState("Wrong"),
             label = "Invalid",
             validity = TextFieldValidity.Invalid,
             supportingText = "This is not valid",

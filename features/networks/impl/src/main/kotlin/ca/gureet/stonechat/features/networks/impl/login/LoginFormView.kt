@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +38,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -55,8 +56,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import ca.gureet.stonechat.features.networks.impl.R
 import ca.gureet.stonechat.features.networks.impl.ui.stonechatTestTag
@@ -64,6 +63,7 @@ import ca.gureet.stonechat.libraries.stonechatui.StonechatPillButton
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.core.data.tryOrNull
+import io.element.android.libraries.designsystem.components.form.StripLineSeparatorsInputTransformation
 import io.element.android.libraries.designsystem.components.list.RadioButtonListItem
 import io.element.android.libraries.designsystem.modifiers.bringIntoViewOnImeVisible
 import io.element.android.libraries.designsystem.modifiers.onTabOrEnterKeyFocusNext
@@ -71,6 +71,7 @@ import io.element.android.libraries.designsystem.theme.components.DropdownMenu
 import io.element.android.libraries.designsystem.theme.components.DropdownMenuItem
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.PasswordVisibilityToggle
+import io.element.android.libraries.designsystem.theme.components.SecureTextField
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TextField
@@ -99,13 +100,18 @@ internal fun LoginFormView(
     onChooseAnotherFlow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val values: SnapshotStateMap<String, String> = remember(step.formKey) {
-        mutableStateMapOf<String, String>().apply { step.fields.forEach { put(it.id, it.defaultValue) } }
+    // Plain remember, never the saveable rememberTextFieldState: the typed values stay in this composition.
+    val texts = remember(step.formKey) { mutableMapOf<String, TextFieldState>() }
+    val choices = remember(step.formKey) { mutableStateMapOf<String, String>() }
+    fun textState(field: FormField) = texts.getOrPut(field.id) { TextFieldState(field.defaultValue) }
+    fun values(): Map<String, String> = step.fields.associate { field ->
+        field.id to if (field.kind == FormFieldKind.SELECT) choices[field.id] ?: field.defaultValue else textState(field).text.toString()
     }
-    val sendable = isFormSendable(step.fields, values)
+    val sendable = isFormSendable(step.fields, values())
     val enabled = !step.submitting
     fun submit() {
-        if (enabled && isFormSendable(step.fields, values)) onSubmit(values.toMap())
+        val answers = values()
+        if (enabled && isFormSendable(step.fields, answers)) onSubmit(answers)
     }
 
     val firstFocus = remember(step.formKey) { FocusRequester() }
@@ -154,17 +160,16 @@ internal fun LoginFormView(
                 if (field.kind == FormFieldKind.SELECT) {
                     SelectField(
                         field = field,
-                        value = values[field.id].orEmpty(),
+                        value = choices[field.id] ?: field.defaultValue,
                         enabled = enabled,
-                        onValueChange = { values[field.id] = it },
+                        onValueChange = { choices[field.id] = it },
                     )
                 } else {
                     FormTextField(
                         field = field,
-                        value = values[field.id].orEmpty(),
+                        state = textState(field),
                         enabled = enabled,
                         isLast = field.id == lastTextFieldId,
-                        onValueChange = { values[field.id] = it },
                         onDone = ::submit,
                         modifier = if (field.id == firstTextFieldId) Modifier.focusRequester(firstFocus) else Modifier,
                     )
@@ -206,10 +211,9 @@ internal fun LoginFormView(
 @Composable
 private fun FormTextField(
     field: FormField,
-    value: String,
+    state: TextFieldState,
     enabled: Boolean,
     isLast: Boolean,
-    onValueChange: (String) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -217,40 +221,52 @@ private fun FormTextField(
     var visible by remember(field.id) { mutableStateOf(false) }
     // Hidden again while the answer is being sent, as Element's own password field does.
     if (!enabled) visible = false
-    val advice = fieldAdvice(field, value)
+    val advice = fieldAdvice(field, state.text.toString())
     val supporting = advice?.text() ?: field.description
     val label = field.label.ifBlank { stringResource(R.string.screen_stonechat_login_form_field_generic) }
-    TextField(
-        value = value,
-        onValueChange = { typed -> onValueChange(typed.filterNot { it == '\n' || it == '\r' }) },
-        label = if (field.optional) stringResource(R.string.screen_stonechat_login_form_optional, label) else label,
-        placeholder = field.placeholder
-            ?: if (field.kind == FormFieldKind.PHONE_NUMBER) stringResource(R.string.screen_stonechat_login_form_phone_hint) else null,
-        supportingText = supporting,
-        enabled = enabled,
-        singleLine = true,
-        visualTransformation = if (field.masked && !visible) PasswordVisualTransformation() else VisualTransformation.None,
-        trailingIcon = if (field.masked) {
-            { PasswordVisibilityToggle(visible = visible, onToggle = { visible = !visible }) }
-        } else {
-            null
-        },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = field.kind.keyboardType(),
-            autoCorrectEnabled = false,
-            imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
-        ),
-        keyboardActions = KeyboardActions(
-            onNext = { focusManager.moveFocus(FocusDirection.Down) },
-            onDone = { onDone() },
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .bringIntoViewOnImeVisible()
-            .onTabOrEnterKeyFocusNext(focusManager)
-            .autofill(field.kind)
-            .stonechatTestTag(NetworkLoginTestTags.field(field.id)),
+    val shownLabel = if (field.optional) stringResource(R.string.screen_stonechat_login_form_optional, label) else label
+    val placeholder = field.placeholder
+        ?: if (field.kind == FormFieldKind.PHONE_NUMBER) stringResource(R.string.screen_stonechat_login_form_phone_hint) else null
+    val keyboardOptions = KeyboardOptions(
+        keyboardType = field.kind.keyboardType(),
+        autoCorrectEnabled = false,
+        imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
     )
+    val onKeyboardAction: () -> Unit = { if (isLast) onDone() else focusManager.moveFocus(FocusDirection.Down) }
+    val fieldModifier = modifier
+        .fillMaxWidth()
+        .bringIntoViewOnImeVisible()
+        .onTabOrEnterKeyFocusNext(focusManager)
+        .autofill(field.kind)
+        .stonechatTestTag(NetworkLoginTestTags.field(field.id))
+    if (field.masked) {
+        SecureTextField(
+            state = state,
+            label = shownLabel,
+            placeholder = placeholder,
+            supportingText = supporting,
+            enabled = enabled,
+            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+            inputTransformation = StripLineSeparatorsInputTransformation,
+            trailingIcon = { PasswordVisibilityToggle(visible = visible, onToggle = { visible = !visible }) },
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = { onKeyboardAction() },
+            modifier = fieldModifier,
+        )
+    } else {
+        TextField(
+            state = state,
+            label = shownLabel,
+            placeholder = placeholder,
+            supportingText = supporting,
+            enabled = enabled,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = StripLineSeparatorsInputTransformation,
+            keyboardOptions = keyboardOptions,
+            onKeyboardAction = { onKeyboardAction() },
+            modifier = fieldModifier,
+        )
+    }
 }
 
 private fun FormFieldKind.keyboardType(): KeyboardType = when (this) {

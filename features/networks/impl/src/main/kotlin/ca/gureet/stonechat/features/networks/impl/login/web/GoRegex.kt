@@ -140,14 +140,14 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
                         }
                     }
                 )
-            } catch (e: RejectedExecutionException) {
+            } catch (_: RejectedExecutionException) {
                 return Match.LATE
             }
             return try {
                 if (future.get(timeoutMs, TimeUnit.MILLISECONDS)) Match.YES else Match.NO
-            } catch (e: TimeoutException) {
+            } catch (_: TimeoutException) {
                 endWait(state, future)
-            } catch (e: ExecutionException) {
+            } catch (_: ExecutionException) {
                 // The JVM's deadline, or a stack overflow in Java's recursive matcher.
                 Match.GAVE_UP
             } catch (e: InterruptedException) {
@@ -174,7 +174,7 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
             stuck.decrementAndGet()
             return try {
                 if (future.get()) Match.YES else Match.NO
-            } catch (e: ExecutionException) {
+            } catch (_: ExecutionException) {
                 Match.GAVE_UP
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -302,11 +302,11 @@ internal class GoRegex private constructor(private val pattern: Pattern) {
             // M15 audit (Neon 1): compiled before the nesting check, so a malformed pattern is refused cleanly first.
             val compiled = try {
                 Pattern.compile(java, Pattern.UNIX_LINES or Pattern.UNICODE_CASE)
-            } catch (e: PatternSyntaxException) {
+            } catch (_: PatternSyntaxException) {
                 return refused("does not compile", goPattern)
-            } catch (e: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 return refused("does not compile", goPattern)
-            } catch (e: StackOverflowError) {
+            } catch (_: StackOverflowError) {
                 return refused("does not compile", goPattern)
             }
             if (hasNestedRepetition(goPattern)) return refused("nested repetition", goPattern)

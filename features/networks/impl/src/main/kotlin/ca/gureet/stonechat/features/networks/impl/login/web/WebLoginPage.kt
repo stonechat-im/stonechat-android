@@ -15,6 +15,7 @@ import ca.gureet.stonechat.features.networks.impl.client.LoginStep
  * as the host bar shows it before the first page has loaded. The step carries the bridge's scripts and initial cookies:
  * none of it is in `toString`.
  */
+@Suppress("EqualsWithHashCodeUseSameFields")
 class WebLoginPage internal constructor(
     internal val key: String,
     internal val step: LoginStep.Cookies,
@@ -30,5 +31,6 @@ class WebLoginPage internal constructor(
     override fun equals(other: Any?) = other is WebLoginPage && other.key == key && other.host == host && other.isDebug == isDebug &&
         other.features == features && other.step == step
 
+    // Equal pages have equal keys, so hashing the key alone keeps the contract with equals().
     override fun hashCode() = key.hashCode()
 }

@@ -45,6 +45,7 @@ class PreferencesRootNode(
         fun navigateToAnalyticsSettings()
         fun navigateToAbout()
         fun navigateToDeveloperSettings()
+        fun navigateToMessageTextSize()
         fun navigateToLockScreenSettings()
         fun navigateToMediaSettings()
         fun navigateToLocationSettings()
@@ -93,6 +94,7 @@ class PreferencesRootNode(
             onOpenNetworks = callback::navigateToNetworks,
             onOpenNotificationSettings = callback::navigateToNotificationSettings,
             onOpenAppearance = callback::navigateToAppearance,
+            onOpenMessageTextSize = callback::navigateToMessageTextSize,
             onOpenMediaSettings = callback::navigateToMediaSettings,
             onOpenPrivacy = {
                 callback.navigateToPrivacy(

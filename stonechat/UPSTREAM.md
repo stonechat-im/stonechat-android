@@ -9,7 +9,7 @@ Stonechat is a fork of [Element X Android](https://github.com/element-hq/element
 | Upstream repository | `element-hq/element-x-android` (git remote `upstream`) |
 | Fork | `gureetk/stonechat-android` (git remote `origin`) |
 | Stonechat branch | `stonechat`, created from tag `v26.11.1` |
-| Base tag | `v26.11.1`, commit `3a61e4fdcd2d0ec316d33bcaad753837152119e9` (2026-11-17) |
+| Base tag | `v26.12.3`, commit `3725ebb6ca59226d992b1b204b72fb69efa59585` (2026-12-17). Before: `v26.11.1`, commit `3a61e4fdcd2d0ec316d33bcaad753837152119e9` |
 | Upstream branches in the fork | `develop` mirrors upstream. The fork has no `main`. Do not commit to either. |
 
 ## Build route
@@ -18,7 +18,8 @@ Stonechat is a fork of [Element X Android](https://github.com/element-hq/element
 
 - Workflow: `.github/workflows/stonechat-build.yml` ("Stonechat build").
 - It runs on every push to `stonechat`, on every pull request into `stonechat`, and by hand from the Actions tab (Run workflow).
-- Command it runs: `./gradlew :app:assembleFdroidDebug --stacktrace --no-configuration-cache`
+- Command it runs: `./gradlew :app:assembleFdroidDebug --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false`
+- Since 26.12 Element turns Gradle's isolated projects on (`gradle.properties`), and isolated projects needs the configuration cache. Every Gradle call with `--no-configuration-cache` also needs `-Dorg.gradle.unsafe.isolated-projects=false`, in Stonechat's workflows too.
 - JDK 21 (Temurin). The runner's preinstalled Android SDK is used. Gradle fetches missing SDK parts itself.
 - Build time: about 8 minutes for the Gradle step and 9½ minutes for the whole job, on the first run with an empty Gradle cache (2026-11-29, run 46232794656 on pull request #1). The Gradle cache is written only by runs on the default branch.
 - Output, as two artifacts on the run's summary page:
@@ -63,19 +64,21 @@ In a Claude workspace the repository is attached with the `add_repo` tool first,
 
 Element's 23 workflow files are not edited. They are disabled in the fork's Actions settings, by the owner, because a builder chat cannot change GitHub settings.
 
-All 23 are disabled. 14 of them have no check on the repository name and would otherwise run in the fork; the other 9 would skip themselves but still log runs.
+Element 26.12 removed `sonar.yml` and added `close-pr.yml`, which runs only when a label `Close-PR-*` is added to a pull request.
+
+**The owner still has to disable these eight** (checked 2026-12-27): `close-pr` (new), and `gradle-wrapper-update`, `nightly`, `nightlyReports`, `stale-issues`, `sync-enterprise-submodule`, `sync-localazy` and `sync-sas-strings`, which GitHub lists as active. `stale-issues` does run; the other six skip themselves because they check the repository name.
 
 ```
 build  build_enterprise  fork-pr-notice  generate_github_pages  gradle-wrapper-update
 maestro-local  nightly  nightlyReports  post-release  pr-checks  pull_request  quality
-recordScreenshots  release  sonar  stale-issues  sync-enterprise-submodule  sync-localazy
+recordScreenshots  release  close-pr  stale-issues  sync-enterprise-submodule  sync-localazy
 sync-sas-strings  tests  triage-incoming  triage-labelled  validate-lfs
 ```
 
 Disable by hand: Actions tab → the workflow → "…" → Disable workflow. Or, from a machine with `gh` signed in:
 
 ```
-for w in build build_enterprise fork-pr-notice generate_github_pages gradle-wrapper-update maestro-local nightly nightlyReports post-release pr-checks pull_request quality recordScreenshots release sonar stale-issues sync-enterprise-submodule sync-localazy sync-sas-strings tests triage-incoming triage-labelled validate-lfs; do gh workflow disable "$w.yml" -R gureetk/stonechat-android; done
+for w in build build_enterprise close-pr fork-pr-notice generate_github_pages gradle-wrapper-update maestro-local nightly nightlyReports post-release pr-checks pull_request quality recordScreenshots release stale-issues sync-enterprise-submodule sync-localazy sync-sas-strings tests triage-incoming triage-labelled validate-lfs; do gh workflow disable "$w.yml" -R gureetk/stonechat-android; done
 ```
 
 How GitHub shows them (checked through `gh api repos/gureetk/stonechat-android/actions/workflows`, which a builder chat can read):
@@ -103,6 +106,8 @@ git diff --name-only --diff-filter=d origin/stonechat -- '*.kt' '*.kts' | xargs 
 
 Builders squash-merge their own pull request once CI is green, with the title `MNN: <title>`, and open pull requests through the REST API (`gh pr create` does not work).
 
+An upstream merge is the exception: merge it with **Create a merge commit**, never squash or rebase. A squash loses the link to Element's history, and the next upstream merge would then raise every conflict again.
+
 ## New files
 
 Every new source or config file starts with:
@@ -122,7 +127,7 @@ Upstream releases merged into `stonechat`, newest first.
 
 | Date | Upstream tag | Pull request | Conflicts and notes |
 |---|---|---|---|
-| | | | |
+| 2026-12-27 | `v26.12.3` | U01 | Five conflicts (`README.md`, `ElementXApplication.kt`, `LoggedInFlowNode.kt`, `AttachmentsBottomSheet.kt`, `PreferencesRootNode.kt`), all small. See [the log](build-log/U01-element-x-26.12.3.md). |
 
 ## Ledger of edited Element files
 
@@ -143,7 +148,7 @@ Every Element file that Stonechat changes. Each edit in the file is marked with 
 | `appconfig/src/main/kotlin/io/element/android/appconfig/LearnMoreConfig.kt` | Learn-more links point to the Stonechat repository instead of element.io help pages. | M2.5 |
 | `appnav/src/main/kotlin/io/element/android/appnav/LoggedInFlowNode.kt` | Starts the networks work for each session (`NetworksSessionStarter.start()` in `onCreate`): join bridge spaces, accept their chats, remember left chats. One constructor parameter and one call. M5: the injected `homeEntryPoint` is typed `InboxEntryPoint` (features/inbox), so Stonechat's inbox replaces Element's home screen; one import added, the `HomeEntryPoint.Callback` object and the `createNode` call unchanged. A01-17 (follow-up): while the inbox (`NavTarget.Home`) is the active target, `View` tells `ConnectivityIndicatorContainer` the device is online, so Element's "Offline" strip is not shown over the inbox's own "Waiting for network" card. Three lines and one import. M17: the injected `startChatEntryPoint` is replaced by `newChatEntryPoint` (features/networks), so New chat offers the linked networks and leads on to Element's Start chat for Matrix; one constructor parameter, one call and one import. F02: the Settings callback gained `navigateToRoom`, which attaches the room over Settings. | M4, M5, A01, M17, F02 |
 | `features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootView.kt` | "Networks" entry in Settings, after the first divider. New parameter `onOpenNetworks` with a default. M6: parameter `showThemeChoice` (default true) hides the Appearance row. M13a: parameter `onOpenAppearance` (default null); when set and the theme row is hidden, an "Appearance" row (tag `stonechat-settings-appearance`) opens Stonechat's Appearance screen. | M4, M6, M13a |
-| `features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootNode.kt` | `Callback.navigateToNetworks()` (with an empty default body) passed to the view. M6: passes `showThemeChoice = false`. M13a: `Callback.navigateToAppearance()` (empty default body) passed as `onOpenAppearance`; Element's theme dropdown stays hidden. M13b: the view call is replaced by Stonechat's `StonechatSettingsRootView` (same state and callbacks; Element's `PreferencesRootView` stays in the code, unused); a `StonechatSettingsPresenter` constructor parameter; `Callback.navigateToPrivacy(params)` with an empty default body. | M4, M6, M13a, M13b |
+| `features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootNode.kt` | `Callback.navigateToNetworks()` (with an empty default body) passed to the view. M6: passes `showThemeChoice = false`. M13a: `Callback.navigateToAppearance()` (empty default body) passed as `onOpenAppearance`; Element's theme dropdown stays hidden. M13b: the view call is replaced by Stonechat's `StonechatSettingsRootView` (same state and callbacks; Element's `PreferencesRootView` stays in the code, unused); U01: that call also passes upstream's `navigateToMessageTextSize`; a `StonechatSettingsPresenter` constructor parameter; `Callback.navigateToPrivacy(params)` with an empty default body. | M4, M6, M13a, M13b |
 | `features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/PreferencesFlowNode.kt` | `NavTarget.Networks`, resolved with the injected `NetworksEntryPoint`. M13a: `NavTarget.Appearance`, resolved with the injected `AppearanceEntryPoint`. M13b: `NavTarget.Privacy(...)`, resolved with the injected `PrivacyEntryPoint`; its callback opens Element's secure backup, lock screen settings and moderation and safety targets. M14: `NavTarget.PushSetup`, resolved with the injected `PushEntryPoint`, pushed by the Notifications screen's new callback. F02: `NavTarget.Networks` passes a callback that opens a room (the chat with a bridge's bot). | M4, M13a, M13b, M14, F02 |
 | `features/preferences/api/src/main/kotlin/io/element/android/features/preferences/api/PreferencesEntryPoint.kt` | `Callback.navigateToRoom(roomId)`, so that Settings > Networks can open the chat with a bridge's bot. One function and its comment. | F02 |
 | `features/preferences/impl/build.gradle.kts` | Depends on `features:networks:api`; tests on `features:networks:test`. M13a: also `features:appearance:api`, tests on `features:appearance:test`. M13b: also `features:privacy:api`, tests on `features:privacy:test`. M14: also `features:push:api`, tests on `features:push:test`. | M4, M13a, M13b, M14 |

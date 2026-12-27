@@ -75,7 +75,7 @@ private const val PHONE_SEPARATORS = " -.()"
 private val PHONE_DIGITS = 7..15
 private const val MIN_LOCAL_NUMBER_DIGITS = 6
 private val USERNAME = Regex("[A-Za-z0-9._-]{3,64}")
-private val EMAIL = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
+private val EMAIL = Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")
 
 private fun Char.isAsciiDigit() = this in '0'..'9'
 
