@@ -110,7 +110,7 @@ internal object WebScripts {
         if (data == null || data.length > MAX_MESSAGE_LENGTH) return null
         val obj = try {
             json.parseToJsonElement(data).jsonObject
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             return null
         }
         val kind = when ((obj["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content) {

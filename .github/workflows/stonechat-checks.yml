@@ -47,7 +47,7 @@ jobs:
           cache-read-only: true
       # Every finding is in this step's log. --continue: all of them in one run.
       - name: Check the code style
-        run: ./gradlew ktlintCheck detekt --continue --no-configuration-cache
+        run: ./gradlew ktlintCheck detekt --continue --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
 
   tests:
     name: Unit tests of every edited module
@@ -93,7 +93,7 @@ jobs:
         run: |
           python3 -I stonechat/scripts/edited_modules.py > "$RUNNER_TEMP/tasks"
           mapfile -t tasks < "$RUNNER_TEMP/tasks"
-          ./gradlew "${tasks[@]}" --continue --no-configuration-cache
+          ./gradlew "${tasks[@]}" --continue --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       - name: Summarise the results
         if: always()
         run: |

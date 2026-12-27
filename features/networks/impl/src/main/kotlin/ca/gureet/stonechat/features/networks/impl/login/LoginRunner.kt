@@ -367,7 +367,7 @@ internal class LoginRunner(
             withContext(NonCancellable) {
                 val ok = try {
                     api.cancelLogin(bridgeUrl, processId) is BridgeResult.Success
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
                     // Never let a failed clean-up take down the session's scope.
                     false
                 }

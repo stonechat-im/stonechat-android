@@ -67,8 +67,9 @@ private fun Modifier.stonechatTestTag(tag: String): Modifier = semantics {
 /**
  * M13b: Stonechat's Settings root (mockups `Settings.dc.html`, `Light-Settings.dc.html`; brief decision 6), drawn by
  * `PreferencesRootNode` in place of Element's `PreferencesRootView`, from the same [PreferencesRootState] and the node's
- * callbacks. Rows: the user card, Networks, Notifications, Appearance, Media upload quality, Privacy and security, About,
- * Sign out. Not drawn: the mockup's Chats row (archive is after version 1), Element's multi-account block, user status,
+ * callbacks. Rows: the user card, Networks, Notifications, Appearance, Message text size (added by Element X 26.12),
+ * Media upload quality, Privacy and security, About, Sign out. Not drawn: the mockup's Chats row (archive is after version 1),
+ * Element's multi-account block, user status,
  * account and device management, link new device, encryption, moderation, report a problem, deactivate, analytics, labs,
  * location sharing (brief Part 8; encryption, moderation and the account page move to Privacy and security). Developer
  * options appear as a row only after eight taps on the version line, as in Element.
@@ -82,6 +83,7 @@ fun StonechatSettingsRootView(
     onOpenNetworks: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenMessageTextSize: () -> Unit,
     onOpenMediaSettings: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -123,6 +125,14 @@ fun StonechatSettingsRootView(
             subtitle = stringResource(appearanceSubtitle(stonechatState.theme, stonechatState.isGraphiteIcon)),
             tag = StonechatSettingsTestTag.APPEARANCE,
             onClick = onOpenAppearance,
+        )
+        // Element's own screen and string (26.12).
+        SettingsRow(
+            icon = CompoundIcons.TextFormatting(),
+            title = R.string.screen_settings_message_text_size_title,
+            subtitle = null,
+            tag = StonechatSettingsTestTag.MESSAGE_TEXT_SIZE,
+            onClick = onOpenMessageTextSize,
         )
         SettingsRow(
             icon = CompoundIcons.Image(),
@@ -317,6 +327,7 @@ internal fun StonechatSettingsRootViewPreview(
         onOpenNetworks = {},
         onOpenNotificationSettings = {},
         onOpenAppearance = {},
+        onOpenMessageTextSize = {},
         onOpenMediaSettings = {},
         onOpenPrivacy = {},
         onOpenAbout = {},

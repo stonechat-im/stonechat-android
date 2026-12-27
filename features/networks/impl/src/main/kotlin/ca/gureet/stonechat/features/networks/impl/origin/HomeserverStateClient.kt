@@ -119,9 +119,9 @@ internal class HomeserverStateClient(
                 httpClient.newCall(request).awaitAnswer(maxBytes = maxAnswerBytes)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: AnswerTooLargeException) {
+            } catch (_: AnswerTooLargeException) {
                 return StateAnswer.TooLarge
-            } catch (e: IOException) {
+            } catch (_: IOException) {
                 return StateAnswer.Failed(status = null)
             }
             Timber.tag(TAG).d("room state: HTTP ${answer.code}")
@@ -142,7 +142,7 @@ internal class HomeserverStateClient(
     private fun parseEvents(body: String): StateAnswer {
         val array = try {
             json.parseToJsonElement(body) as? JsonArray
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             null
         } ?: return StateAnswer.Failed(status = 200)
         val events = array.mapNotNull { element ->
@@ -156,7 +156,7 @@ internal class HomeserverStateClient(
 
     private fun errcode(body: String): String? = try {
         ((json.parseToJsonElement(body) as? JsonObject)?.get("errcode") as? JsonPrimitive)?.takeIf { it.isString }?.content
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
         null
     }
 
@@ -168,7 +168,7 @@ internal class HomeserverStateClient(
         answer.retryAfter?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.let { return it.coerceAtMost(MAX_RETRY_AFTER_SECONDS) * 1_000 }
         return try {
             ((json.parseToJsonElement(answer.body) as? JsonObject)?.get("retry_after_ms") as? JsonPrimitive)?.longOrNull
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             null
         }
     }

@@ -188,7 +188,7 @@ internal sealed interface WellKnown {
 internal fun parseWellKnown(body: String): WellKnown {
     val root = try {
         Json.parseToJsonElement(body)
-    } catch (e: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         // kotlinx.serialization's SerializationException is an IllegalArgumentException.
         return WellKnown.NotJson
     }

@@ -53,7 +53,7 @@ jobs:
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Assemble fdroid debug APKs
-        run: ./gradlew :app:assembleFdroidDebug --stacktrace --no-configuration-cache
+        run: ./gradlew :app:assembleFdroidDebug --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       - name: Print application ID and label of the built APK
         run: |
           AAPT2=$(ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/*/aapt2 | sort -V | tail -1)
@@ -77,51 +77,51 @@ jobs:
       # M3: the unit tests of Stonechat's own modules. They run after the APK build so the compile is shared.
       # The rig test in the same module skips itself here (no rig); it runs in stonechat-networks-rig.yml.
       - name: Unit tests of the networks modules
-        run: ./gradlew :features:networks:api:testDebugUnitTest :features:networks:impl:testDebugUnitTest --stacktrace --no-configuration-cache
+        run: ./gradlew :features:networks:api:testDebugUnitTest :features:networks:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M5: the inbox (Stonechat's home screen): row factory and Element's unread rules, data source, presenter.
       - name: Unit tests of the inbox modules
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:inbox:impl:testDebugUnitTest --stacktrace --no-configuration-cache
+        run: ./gradlew :features:inbox:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # F02: the timeline items factory also drops the warnings a room's bridge explains, so the Element tests built on it run too.
       # M10: the chat's network label, and Element's MessagesPresenterTest (its factory gained the room origins). Neon audit M13-10: and the
       # Element view tests of the screens whose hidden entries are now parameters (MessagesViewTest, StartChatViewTest).
       - name: Unit tests of the chat screen (messages module)
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --tests '*TimelineItemsFactoryTest*' --tests '*TimelinePresenterTest*' --tests '*PinnedMessagesListPresenterTest*' --stacktrace --no-configuration-cache
-          ./gradlew :features:startchat:impl:testDebugUnitTest --tests '*StartChatViewTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:messages:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*MessagesPresenterTest*' --tests '*MessagesViewTest*' --tests '*TimelineItemsFactoryTest*' --tests '*TimelinePresenterTest*' --tests '*PinnedMessagesListPresenterTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:startchat:impl:testDebugUnitTest --tests '*StartChatViewTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # Neon audit M13-7: the no-op call entry point that replaces Element's (Element's DefaultElementCallEntryPointTest still builds its own).
       - name: Unit tests of the hidden calls (call module)
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:call:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*DefaultElementCallEntryPointTest*' --stacktrace --no-configuration-cache
+        run: ./gradlew :features:call:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*DefaultElementCallEntryPointTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M4: the one Element test whose constructor call changed (PreferencesFlowNode gained the Networks entry point).
       - name: Unit test of the edited Element preferences module
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*DefaultPreferencesEntryPointTest*' --stacktrace --no-configuration-cache
+        run: ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*DefaultPreferencesEntryPointTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M6: the Stonechat palette tests, Element's ThemeTest, and the two preferences tests that touch the Settings view the theme row was hidden in.
       # Filters keep this to the named tests: Compound's own Paparazzi tests are not run here.
       - name: Unit tests of the theme (compound) and the Settings root
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :libraries:compound:testDebugUnitTest --tests 'ca.gureet.stonechat.compound.*' --tests '*ThemeTest*' --stacktrace --no-configuration-cache
-          ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*PreferencesRootViewTest*' --tests '*PreferencesRootPresenterTest*' --stacktrace --no-configuration-cache
+          ./gradlew :libraries:compound:testDebugUnitTest --tests 'ca.gureet.stonechat.compound.*' --tests '*ThemeTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*PreferencesRootViewTest*' --tests '*PreferencesRootPresenterTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M13a: the Appearance module (presenter, launcher icon switch) and the theme mirror in designsystem.
       - name: Unit tests of the Appearance module and the theme mirror
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :features:appearance:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :libraries:designsystem:testDebugUnitTest --tests 'ca.gureet.stonechat.designsystem.*' --stacktrace --no-configuration-cache
+          ./gradlew :features:appearance:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :libraries:designsystem:testDebugUnitTest --tests 'ca.gureet.stonechat.designsystem.*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M13b: Privacy and security (settings store, auto-lock rule, presenter, splash gate), Element's lock service with the
       # auto-lock (Stonechat's tests and Element's own DefaultLockScreenServiceTest, whose constructor changed), the moved
       # SecureWindowFlag tests, Stonechat's Settings root (view and presenter), and the one Element test of the hidden Element Call.
       - name: Unit tests of Privacy and security, the app lock and the Settings root
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :features:privacy:api:testDebugUnitTest :features:privacy:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :features:lockscreen:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*DefaultLockScreenServiceTest*' --tests '*DefaultLockScreenEntryPointTest*' --stacktrace --no-configuration-cache
-          ./gradlew :libraries:stonechatui:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :features:preferences:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache
-          ./gradlew :features:enterprise:impl-foss:testDebugUnitTest --tests '*DefaultSessionEnterpriseServiceTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:privacy:api:testDebugUnitTest :features:privacy:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:lockscreen:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*DefaultLockScreenServiceTest*' --tests '*DefaultLockScreenEntryPointTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :libraries:stonechatui:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:preferences:impl:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:enterprise:impl-foss:testDebugUnitTest --tests '*DefaultSessionEnterpriseServiceTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M14 (and its Neon audit fixes): the push status module (calculator, store, failure kinds, session, test button), the
       # UnifiedPush receiver with Stonechat's own-gateway guard, the gateway resolver, the HTTP logging interceptor (a push
       # gateway request is logged without its body), Element's LoggedInPresenter (its registration result now goes to the push status) and Element's Notifications
@@ -129,27 +129,27 @@ jobs:
       - name: Unit tests of push through ntfy
         if: ${{ !cancelled() }}
         run: |
-          ./gradlew :features:push:impl:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --tests '*DefaultUnifiedPushGatewayResolverTest*' --stacktrace --no-configuration-cache
-          ./gradlew :libraries:network:testDebugUnitTest --stacktrace --no-configuration-cache
-          ./gradlew :appnav:testDebugUnitTest --tests '*LoggedInPresenterTest*' --stacktrace --no-configuration-cache
-          ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*NotificationSettingsViewTest*' --stacktrace --no-configuration-cache
+          ./gradlew :features:push:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :libraries:pushproviders:unifiedpush:testDebugUnitTest --tests 'ca.gureet.stonechat.*' --tests '*VectorUnifiedPushMessagingReceiverTest*' --tests '*DefaultUnifiedPushGatewayResolverTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :libraries:network:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :appnav:testDebugUnitTest --tests '*LoggedInPresenterTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
+          ./gradlew :features:preferences:impl:testDebugUnitTest --tests '*NotificationSettingsViewTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # Audit A01: the Element files the audit fixes edited, with the Element tests that draw them: the first account's welcome
       # screen against Element's onboarding view tests, the pinned messages list (it opens the edited action sheet), the timeline
       # and the composer. Stonechat's own login tests run with them. MessagesViewTest is run by the Neon M13 to M15 audit fixes' step.
       - name: Unit tests of the login module (A01 audit)
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:login:impl:testDebugUnitTest --tests '*OnboardingViewTest*' --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache
+        run: ./gradlew :features:login:impl:testDebugUnitTest --tests '*OnboardingViewTest*' --tests 'ca.gureet.stonechat.*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       - name: Unit tests of the text composer (A01 audit)
         if: ${{ !cancelled() }}
-        run: ./gradlew :libraries:textcomposer:impl:testDebugUnitTest --tests '*TextComposerEndButtonTest*' --stacktrace --no-configuration-cache
+        run: ./gradlew :libraries:textcomposer:impl:testDebugUnitTest --tests '*TextComposerEndButtonTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # Audit A02-5: saving the server's name at the sign-in must not wait for the main thread, or the app can freeze there.
       - name: Unit tests of the app settings store (A02 audit)
         if: ${{ !cancelled() }}
-        run: ./gradlew :libraries:preferences:impl:testDebugUnitTest --stacktrace --no-configuration-cache
+        run: ./gradlew :libraries:preferences:impl:testDebugUnitTest --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       - name: Unit tests of the Element messages tests of the files the A01 audit edited
         if: ${{ !cancelled() }}
-        run: ./gradlew :features:messages:impl:testDebugUnitTest --tests '*PinnedMessagesListViewTest*' --tests '*ActionListPresenterTest*' --tests '*MessageComposerPresenterTest*' --tests '*TimelineViewTest*' --tests '*DefaultMessagesEntryPointTest*' --stacktrace --no-configuration-cache
+        run: ./gradlew :features:messages:impl:testDebugUnitTest --tests '*PinnedMessagesListViewTest*' --tests '*ActionListPresenterTest*' --tests '*MessageComposerPresenterTest*' --tests '*TimelineViewTest*' --tests '*DefaultMessagesEntryPointTest*' --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       # M6: the window and splash colours are XML and cannot read the Kotlin palette, so check them against the palette file.
       # M13a: the dark splash must equal StonechatGraphite.canvas and the light one StonechatStone.canvas (the app follows the user's theme).
       - name: Check the splash colours equal the canvas
@@ -268,7 +268,7 @@ jobs:
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Record the previews
-        run: ./gradlew :features:networks:uitests:recordPaparazziDebug --stacktrace --no-configuration-cache
+        run: ./gradlew :features:networks:uitests:recordPaparazziDebug --stacktrace --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false
       - name: List the images
         run: |
           ls -1 features/networks/uitests/src/test/snapshots/images/ | tee -a "$GITHUB_STEP_SUMMARY"

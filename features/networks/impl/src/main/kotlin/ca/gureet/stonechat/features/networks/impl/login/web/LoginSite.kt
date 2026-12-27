@@ -67,7 +67,7 @@ internal object PublicSuffix {
      */
     fun registrableDomain(host: String): String? = try {
         "https://$host/".toHttpUrlOrNull()?.topPrivateDomain()
-    } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+    } catch (@Suppress("TooGenericExceptionCaught") _: RuntimeException) {
         null
     }
 }

@@ -92,6 +92,14 @@ class StonechatSettingsRootViewTest : RobolectricTest() {
     }
 
     @Test
+    fun `message text size opens`() = runAndroidComposeUiTest {
+        ensureCalledOnce { callback ->
+            setView(aPreferencesRootState(eventSink = EventsRecorder<PreferencesRootEvent>(expectEvents = false)), onOpenMessageTextSize = callback)
+            onNodeWithTag(StonechatSettingsTestTag.MESSAGE_TEXT_SIZE).performScrollTo().performClick()
+        }
+    }
+
+    @Test
     fun `networks and appearance open`() = runAndroidComposeUiTest {
         ensureCalledOnce { networks ->
             ensureCalledOnce { appearance ->
@@ -115,6 +123,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
     onOpenNetworks: () -> Unit = EnsureNeverCalled(),
     onOpenNotificationSettings: () -> Unit = EnsureNeverCalled(),
     onOpenAppearance: () -> Unit = EnsureNeverCalled(),
+    onOpenMessageTextSize: () -> Unit = EnsureNeverCalled(),
     onOpenMediaSettings: () -> Unit = EnsureNeverCalled(),
     onOpenPrivacy: () -> Unit = EnsureNeverCalled(),
     onOpenAbout: () -> Unit = EnsureNeverCalled(),
@@ -130,6 +139,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setView(
             onOpenNetworks = onOpenNetworks,
             onOpenNotificationSettings = onOpenNotificationSettings,
             onOpenAppearance = onOpenAppearance,
+            onOpenMessageTextSize = onOpenMessageTextSize,
             onOpenMediaSettings = onOpenMediaSettings,
             onOpenPrivacy = onOpenPrivacy,
             onOpenAbout = onOpenAbout,

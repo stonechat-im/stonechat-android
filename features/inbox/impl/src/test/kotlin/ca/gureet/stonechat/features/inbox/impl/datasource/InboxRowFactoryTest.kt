@@ -65,7 +65,7 @@ class InboxRowFactoryTest {
         assertThat(rowFor(aRoomInfo(), aLocalLatestEvent(isSending = true)).preview).isEqualTo(InboxPreview.Sending("Hello"))
         assertThat(rowFor(aRoomInfo(), aLocalLatestEvent(isSending = false)).preview).isEqualTo(InboxPreview.Failed)
         assertThat(rowFor(aRoomInfo(), LatestEventValue.None).preview).isEqualTo(InboxPreview.None)
-        val invite = LatestEventValue.RoomInvite(timestamp = 1L, inviterId = null, invitedProfile = aRemoteLatestEvent().senderProfile)
+        val invite = LatestEventValue.RoomInvite(inviterId = null, invitedProfile = aRemoteLatestEvent().senderProfile)
         assertThat(rowFor(aRoomInfo(), invite).preview).isEqualTo(InboxPreview.None)
     }
 
