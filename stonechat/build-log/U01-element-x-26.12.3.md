@@ -1,8 +1,8 @@
 # U01 Move to Element X 26.12.3
 
-Status: in progress
+Status: done (the release test build's result is on the pull request)
 Date: 2026-12-27
-Branch and pull request: `claude/project-thread-jsbxrj` into `stonechat`
+Branch and pull request: `claude/project-thread-jsbxrj` into `stonechat`, pull request #34
 Upstream base: `v26.12.3` (commit `3725ebb6ca59226d992b1b204b72fb69efa59585`), from `v26.11.1`
 
 ## Result
@@ -21,12 +21,19 @@ What a user can see:
 
 ## How it was verified
 
-To be filled in from CI.
+CI at commit `66451d6e`, all passed: the `fdroid` debug APK, code style (ktlint and detekt), the unit tests of every edited module,
+rendering of the previews, the networks code against the rig, and the emulator smoke test. Nothing needed fixing after the first push.
 
-Before the push, in the workspace: ktlint 1.8.0 and detekt 2.0.0-alpha.8 (without type resolution, without Element's own rules) over
-Stonechat's Kotlin files and every file with a `STONECHAT` mark. Nothing was compiled there.
+The release test build (`stonechat-release-test.yml`, R8 on) was lost twice, after about 50 minutes each time: GitHub reported that the
+runner stopped answering, which it puts down to CPU or memory starvation, and no log was kept. Before the move its build step took
+about 11 minutes. The first run had the upgrade's changes only, the second also 8 GB of swap. The workflow now runs release lint after
+R8 and prints the free memory. That the cause is memory is GitHub's reading; no log has shown it.
 
-Not verified: nothing has been run on a phone.
+Before the first push, in the workspace: ktlint 1.8.0 and detekt 2.0.0-alpha.8 (without type resolution, without Element's own rules)
+over Stonechat's Kotlin files and every file with a `STONECHAT` mark. Nothing was compiled there.
+
+Not verified: nothing has been run on a phone. The rendered previews have not been looked at, because the workspace may not download
+CI artifacts and CI publishes images to a branch only for `m/` branches.
 
 ## Changes
 
@@ -51,6 +58,8 @@ Stonechat code changed for the new base:
 - Style: Element 26.12 turns on more detekt rules. Unused caught exceptions are named `_`, a regex and some test strings became raw
   strings, and `WebLoginPage` suppresses `EqualsWithHashCodeUseSameFields` (equal pages have equal keys).
 - Stonechat's workflows: `-Dorg.gradle.unsafe.isolated-projects=false` on every Gradle call with `--no-configuration-cache`.
+- `stonechat-release-test.yml`: 8 GB of swap, release lint in its own step after the APK, and a free-memory printout that stops
+  Gradle before the runner starves.
 
 ## Decisions
 
@@ -62,10 +71,12 @@ Stonechat code changed for the new base:
 ## Problems and open questions for the Director
 
 - The owner has to disable eight Element workflows in the Actions settings. The list is in `stonechat/UPSTREAM.md`.
+- Release builds (M16) may need a larger runner or less memory per build than before the move.
 
 ## For the next hand test
 
-Install over the current build. Going back to an older build afterwards will probably need a new sign-in, because the new SDK upgrades
+The APK is in the `stonechat-fdroid-debug-arm64-v8a` artifact of the "Stonechat build" run on the pull request. Install it over the
+current build. Going back to an older build afterwards will probably need a new sign-in, because the new SDK upgrades
 its local store.
 
 1. The app opens without asking to sign in again, and the inbox and earlier messages are there.
@@ -80,3 +91,4 @@ its local store.
 
 - Upstream turns Gradle's isolated projects on. Keep the flag on any new Gradle call with `--no-configuration-cache`.
 - Merge this pull request with a merge commit.
+- The Gradle cache is cold after the toolchain change until a run on `stonechat` writes it, so the first builds take much longer.
